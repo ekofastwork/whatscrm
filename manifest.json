@@ -10,7 +10,8 @@
     "storage"
   ],
   "host_permissions": [
-    "http://localhost/*"
+    "https://whatscrm-1ng2.ethiodeploy.app/*",
+    "https://web.whatsapp.com/*"
   ],
   "action": {
     "default_popup": "login.html"
@@ -19,4 +20,4 @@
     "48": "icon48.png",
     "128": "icon128.png"
   }
-} 
+}
