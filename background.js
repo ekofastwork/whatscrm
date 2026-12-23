@@ -282,11 +282,7 @@ async function processNextMessage() {
                   return { sent: false, reason: 'Gambar dipilih, tetapi pratinjau gambar WhatsApp tidak muncul. Lampiran belum dikirim.' };
                 }
 
-                const visible = node => {
-                  const rect = node.getBoundingClientRect();
-                  return rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== 'hidden';
-                };
-                const findPreviewRoot = () => {
+                        const findPreviewRoot = () => {
                   const dialog = previewImage.closest('[role="dialog"]');
                   if (dialog) return dialog;
                   const mediaRegion = previewImage.closest('[data-testid*="media"], [data-testid*="preview"]');
