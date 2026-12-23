@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  const fetchButton = document.getElementById('fetchContacts');
+  const importButton = document.getElementById('importContacts');
+  const contactFile = document.getElementById('contactFile');
   const contactData = document.getElementById('contactData');
   const messageInput = document.getElementById('message');
   const intervalInput = document.getElementById('interval');
@@ -114,49 +115,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     return values;
   }
 
-  function readManualContacts() {
-    const lines = contactData.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const parsed = [];
+  function parseContacts(text) {
+    const lines = text.replace(/^\\uFEFF/, '').split(/\\r?\\n/).filter(line => line.trim());
+    if (!lines.length) throw new Error('File CSV kosong.');
+    const first = parseCsvLine(lines[0]).map(v => v.toLowerCase());
+    const hasHeader = first.some(v => ['sapaan','nama','wa','perusahaan','catatan'].includes(v));
+    const rows = hasHeader ? lines.slice(1) : lines;
+    const contacts = [];
     const invalid = [];
-    lines.forEach((line, index) => {
-      const columns = parseCsvLine(line);
-      if (index === 0 && /^name$/i.test(columns[0] || '')) return;
-      if (columns.length < 3 || !columns[2]) {
-        invalid.push(index + 1);
+    rows.forEach((line, index) => {
+      const c = parseCsvLine(line);
+      if (c.length < 3 || !String(c[2] || '').trim()) {
+        invalid.push(index + (hasHeader ? 2 : 1));
         return;
       }
-      parsed.push({
-        name: columns[0] || '',
-        company: columns[1] || '',
-        phone: columns.slice(2).join(',').replace(/[\s()-]/g, '')
+      contacts.push({
+        salutation: c[0] || '',
+        name: c[1] || '',
+        phone: String(c[2] || '').replace(/[\\s()-]/g, ''),
+        company: c[3] || '',
+        notes: c.slice(4).join(',')
       });
     });
-    if (invalid.length) throw new Error('Baris ' + invalid.join(', ') + ' tidak valid. Format: Nama,Perusahaan,Nomor HP.');
-    if (!parsed.length) throw new Error('Masukkan minimal satu kontak: Nama,Perusahaan,Nomor HP.');
-    return parsed;
+    if (invalid.length) throw new Error('Kolom WA kosong pada baris: ' + invalid.join(', '));
+    if (!contacts.length) throw new Error('Tidak ada kontak valid. Urutan: Sapaan,Nama,WA,Perusahaan,Catatan.');
+    return contacts;
   }
 
-  fetchButton.addEventListener('click', async () => {
-    fetchButton.disabled = true;
-    showStatus('Loading contacts…');
+  function readManualContacts() {
+    return parseContacts(contactData.value);
+  }
+
+  function escapeCsv(value) {
+    const text = String(value ?? '');
+    return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  importButton?.addEventListener('click', () => contactFile?.click());
+  contactFile?.addEventListener('change', async () => {
+    const file = contactFile.files?.[0];
+    if (!file) return;
     try {
-      const response = await fetch('https://whatscrm-1ng2.ethiodeploy.app/api.php');
-      if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
-      const data = await response.json();
-      if (data.status !== 'success' || !Array.isArray(data.data)) throw new Error(data.message || 'Unexpected API response.');
-      const contacts = data.data.map(item => ({
-        name: item.name || '',
-        company: item.company ?? item.company_name ?? '',
-        phone: String(item.phone ?? item.phone_number ?? '')
-      }));
-      contactData.value = contacts.map(c =>
-        [c.name, c.company, c.phone].map(v => String(v).includes(',') ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')
-      ).join('\n');
-      showStatus(contacts.length + ' contacts loaded. You can edit this list manually.', 'success');
+      if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Untuk saat ini pilih file CSV. Dukungan Excel .xlsx/.xls belum ditambahkan.');
+      const text = await file.text();
+      const contacts = parseContacts(text);
+      contactData.value = contacts.map(c => [c.salutation,c.name,c.phone,c.company,c.notes].map(escapeCsv).join(',')).join('\\n');
+      showStatus(contacts.length + ' kontak berhasil diimpor.', 'success');
     } catch (error) {
-      showStatus('Database fetch gagal: ' + error.message + '. Kontak tetap bisa dimasukkan manual.', 'error');
+      showStatus('Import gagal: ' + error.message, 'error');
     } finally {
-      fetchButton.disabled = false;
+      contactFile.value = '';
     }
   });
 
