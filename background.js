@@ -123,7 +123,7 @@ async function processNextMessage() {
           );
           const currentText = normalize(composer?.innerText || composer?.textContent || '');
           const sendIcon = document.querySelector(
-            'footer button[aria-label="Send"], footer button[data-testid="compose-btn-send"], footer [role="button"][aria-label="Send"], footer span[data-icon="send"]'
+            'footer button[aria-label="Send"], footer button[aria-label="Kirim"], footer button[title="Send"], footer button[title="Kirim"], footer button[data-testid="compose-btn-send"], footer [role="button"][aria-label="Send"], footer [role="button"][aria-label="Kirim"], footer [data-icon="send"]'
           );
           const sendButton = sendIcon?.matches('button,[role="button"]')
             ? sendIcon
