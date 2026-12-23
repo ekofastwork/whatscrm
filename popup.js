@@ -19,7 +19,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Parse CSV rows, including quoted values containing commas.
   function parseCsvLine(line) {
     const values = [];
     let value = '';
@@ -43,7 +42,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function readManualContacts() {
-    const lines = contactData.value.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+    const lines = contactData.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const parsed = [];
     const invalid = [];
 
@@ -57,7 +56,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       parsed.push({
         name: columns[0] || '',
         company: columns[1] || '',
-        phone: columns.slice(2).join(',').replace(/[\\s()-]/g, '')
+        phone: columns.slice(2).join(',').replace(/[\s()-]/g, '')
       });
     });
 
@@ -87,7 +86,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }));
       contactData.value = contacts.map(c =>
         [c.name, c.company, c.phone].map(v => String(v).includes(',') ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')
-      ).join('\\n');
+      ).join('\n');
       showStatus(contacts.length + ' contacts loaded. You can edit this list manually.', 'success');
     } catch (error) {
       showStatus('Database fetch gagal: ' + error.message + '. Kontak tetap bisa dimasukkan manual di kolom Contact Information.', 'error');
