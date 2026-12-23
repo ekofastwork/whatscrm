@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const fixedIntervalInput = document.getElementById('fixedInterval');
   const minIntervalInput = document.getElementById('minInterval');
   const maxIntervalInput = document.getElementById('maxInterval');
+  const errorActionInput = document.getElementById('errorAction');
   const fixedIntervalGroup = document.getElementById('fixedIntervalGroup');
   const randomIntervalGroup = document.getElementById('randomIntervalGroup');
 
@@ -167,6 +168,98 @@ document.addEventListener('DOMContentLoaded', async () => {
     return parseContacts(contactData.value);
   }
 
+  async function readZipEntry(bytes, entry) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const offset = entry.localOffset;
+    if (view.getUint32(offset, true) !== 0x04034b50) throw new Error('Struktur file Excel tidak valid.');
+    const nameLength = view.getUint16(offset + 26, true);
+    const extraLength = view.getUint16(offset + 28, true);
+    const start = offset + 30 + nameLength + extraLength;
+    const compressed = bytes.slice(start, start + entry.compressedSize);
+    if (entry.method === 0) return compressed;
+    if (entry.method !== 8) throw new Error('Metode kompresi Excel tidak didukung.');
+    if (typeof DecompressionStream === 'undefined') throw new Error('Browser Chrome belum mendukung pembacaan Excel ini. Perbarui Chrome.');
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function readXlsxContacts(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('File Excel tidak valid atau bukan format .xlsx.');
+    const entryCount = view.getUint16(eocd + 10, true);
+    let cursor = view.getUint32(eocd + 16, true);
+    const entries = {};
+    const decoder = new TextDecoder();
+    for (let i = 0; i < entryCount; i++) {
+      if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error('Daftar isi file Excel rusak.');
+      const method = view.getUint16(cursor + 10, true);
+      const compressedSize = view.getUint32(cursor + 20, true);
+      const nameLength = view.getUint16(cursor + 28, true);
+      const extraLength = view.getUint16(cursor + 30, true);
+      const commentLength = view.getUint16(cursor + 32, true);
+      const localOffset = view.getUint32(cursor + 42, true);
+      const name = decoder.decode(bytes.slice(cursor + 46, cursor + 46 + nameLength));
+      entries[name] = { method, compressedSize, localOffset };
+      cursor += 46 + nameLength + extraLength + commentLength;
+    }
+
+    async function xmlEntry(path) {
+      const entry = entries[path];
+      if (!entry) return null;
+      const data = await readZipEntry(bytes, entry);
+      return new DOMParser().parseFromString(decoder.decode(data), 'application/xml');
+    }
+
+    const workbook = await xmlEntry('xl/workbook.xml');
+    const rels = await xmlEntry('xl/_rels/workbook.xml.rels');
+    if (!workbook || !rels) throw new Error('Workbook Excel tidak dapat dibaca.');
+    const sheet = workbook.getElementsByTagName('sheet')[0];
+    if (!sheet) throw new Error('Tidak ditemukan sheet pada file Excel.');
+    const relationId = sheet.getAttribute('r:id') || sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const relationships = Array.from(rels.getElementsByTagName('Relationship'));
+    const relation = relationships.find(item => item.getAttribute('Id') === relationId);
+    if (!relation) throw new Error('Sheet pertama pada Excel tidak ditemukan.');
+    let sheetPath = relation.getAttribute('Target').replace(/^\//, '');
+    if (!sheetPath.startsWith('xl/')) sheetPath = 'xl/' + sheetPath.replace(/^\.\//, '');
+    const sheetXml = await xmlEntry(sheetPath);
+    if (!sheetXml) throw new Error('Isi sheet Excel tidak dapat dibaca.');
+
+    const sharedXml = await xmlEntry('xl/sharedStrings.xml');
+    const sharedStrings = sharedXml
+      ? Array.from(sharedXml.getElementsByTagName('si')).map(si =>
+          Array.from(si.getElementsByTagName('t')).map(t => t.textContent || '').join('')
+        )
+      : [];
+    const rows = Array.from(sheetXml.getElementsByTagName('row')).map(row => {
+      const values = [];
+      Array.from(row.children).filter(cell => cell.tagName === 'c').forEach(cell => {
+        const ref = cell.getAttribute('r') || '';
+        const letters = (ref.match(/^[A-Z]+/i) || ['A'])[0].toUpperCase();
+        let column = 0;
+        for (const char of letters) column = column * 26 + char.charCodeAt(0) - 64;
+        column -= 1;
+        const type = cell.getAttribute('t');
+        let value = '';
+        if (type === 'inlineStr') {
+          value = Array.from(cell.getElementsByTagName('t')).map(t => t.textContent || '').join('');
+        } else {
+          const v = cell.getElementsByTagName('v')[0];
+          value = v ? v.textContent || '' : '';
+          if (type === 's' && value !== '') value = sharedStrings[Number(value)] ?? '';
+        }
+        values[column] = value;
+      });
+      return values.map(value => value ?? '');
+    }).filter(row => row.some(value => String(value).trim() !== ''));
+    if (!rows.length) throw new Error('Sheet Excel kosong.');
+    return parseContacts(rows.map(row => row.map(escapeCsv).join(',')).join('\\n'));
+  }
+
   function escapeCsv(value) {
     const text = String(value ?? '');
     return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
@@ -177,9 +270,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const file = contactFile.files?.[0];
     if (!file) return;
     try {
-      if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Untuk saat ini pilih file CSV. Dukungan Excel .xlsx/.xls belum ditambahkan.');
-      const text = await file.text();
-      const contacts = parseContacts(text);
+      const fileName = file.name.toLowerCase();
+      let contacts;
+      if (fileName.endsWith('.csv')) {
+        contacts = parseContacts(await file.text());
+      } else if (fileName.endsWith('.xlsx')) {
+        contacts = await readXlsxContacts(file);
+      } else {
+        throw new Error('Pilih file CSV atau Excel .xlsx.');
+      }
       contactData.value = contacts.map(c => [c.salutation,c.name,c.phone].map(escapeCsv).join(',')).join('\n');
       showStatus(contacts.length + ' kontak berhasil diimpor.', 'success');
     } catch (error) {
@@ -202,7 +301,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       startButton.disabled = true;
       let intervalSettings;
       try { intervalSettings = getIntervalSettings(); } catch (error) { showStatus(error.message, 'error'); return; }
-      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE', ...intervalSettings }, response => {
+      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE', ...intervalSettings, errorAction: errorActionInput.value }, response => {
         startButton.disabled = false;
         if (chrome.runtime.lastError || !response?.ok) {
           showStatus(response?.error || chrome.runtime.lastError?.message || 'Tidak bisa melanjutkan antrean.', 'error');
@@ -233,7 +332,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       type: 'START_QUEUE',
       contacts,
       template: messageInput.value,
-      ...intervalSettings
+      ...intervalSettings,
+      errorAction: errorActionInput.value
     }, response => {
       startButton.disabled = false;
       if (chrome.runtime.lastError || !response?.ok) {
