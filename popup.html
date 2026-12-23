@@ -28,122 +28,34 @@
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
       font-size: 13px;
     }
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 4px 2px 16px;
-    }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 16px; }
     .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
-    .brand-mark {
-      display: grid;
-      place-items: center;
-      width: 42px;
-      height: 42px;
-      flex: 0 0 42px;
-      border-radius: 13px;
-      color: #fff;
-      background: linear-gradient(145deg, #20c878, #087443);
-      box-shadow: 0 5px 13px rgba(12, 133, 76, .2);
-    }
+    .brand-mark { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border-radius: 13px; color: #fff; background: linear-gradient(145deg, #20c878, #087443); box-shadow: 0 5px 13px rgba(12, 133, 76, .2); }
     .brand-mark svg { width: 23px; height: 23px; display: block; fill: currentColor; }
     .brand-copy h1 { margin: 0; font-size: 18px; line-height: 1.2; letter-spacing: -.45px; }
     .brand-copy p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
-    .connection {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      margin: 0 0 13px;
-      padding: 9px 11px;
-      border: 1px solid #dcefe3;
-      border-radius: 9px;
-      color: #35654b;
-      background: #f0faf4;
-      font-size: 11px;
-    }
+    .connection { display: flex; align-items: center; gap: 7px; margin: 0 0 13px; padding: 9px 11px; border: 1px solid #dcefe3; border-radius: 9px; color: #35654b; background: #f0faf4; font-size: 11px; }
     .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: #20b76b; box-shadow: 0 0 0 3px #d8f3e3; }
-    .panel {
-      margin: 0 0 11px;
-      padding: 14px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--surface);
-      box-shadow: 0 2px 7px rgba(25, 65, 43, .035);
-    }
+    .panel { margin: 0 0 11px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 7px rgba(25, 65, 43, .035); }
+    /* Keep the saved-template selector above the following attachment card. */
+    .panel:has(#savedTemplates) { position: relative; z-index: 2; }
+    .panel:has(#imageAttachment) { position: relative; z-index: 1; }
     .section-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
-    .step {
-      display: grid;
-      place-items: center;
-      width: 25px;
-      height: 25px;
-      flex: 0 0 25px;
-      border-radius: 8px;
-      color: var(--green-dark);
-      background: var(--green-soft);
-      font-size: 11px;
-      font-weight: 800;
-    }
+    .step { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 25px; border-radius: 8px; color: var(--green-dark); background: var(--green-soft); font-size: 11px; font-weight: 800; }
     .section-heading h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: -.1px; }
     .section-note { margin-left: auto; color: #98a69e; font-size: 10px; }
     label { display: block; margin: 0 0 7px; color: #34483c; font-size: 11px; font-weight: 700; }
-    input, textarea, select {
-      display: block;
-      width: 100%;
-      margin: 0;
-      padding: 10px 11px;
-      border: 1px solid #dce6df;
-      border-radius: 8px;
-      outline: none;
-      color: var(--ink);
-      background: #fff;
-      font: inherit;
-      font-size: 12px;
-      transition: border-color .15s, box-shadow .15s;
-    }
-    input:focus, textarea:focus, select:focus {
-      border-color: #54bd83;
-      box-shadow: 0 0 0 3px rgba(32, 184, 105, .11);
-    }
+    input, textarea, select { display: block; width: 100%; margin: 0; padding: 10px 11px; border: 1px solid #dce6df; border-radius: 8px; outline: none; color: var(--ink); background: #fff; font: inherit; font-size: 12px; transition: border-color .15s, box-shadow .15s; }
+    input:focus, textarea:focus, select:focus { border-color: #54bd83; box-shadow: 0 0 0 3px rgba(32, 184, 105, .11); }
     textarea { resize: vertical; line-height: 1.55; min-height: 76px; }
     .help { margin: 0 0 9px; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
-    .help code {
-      padding: 2px 5px;
-      border: 1px solid #e5eee8;
-      border-radius: 4px;
-      color: #23764b;
-      background: #f5faf7;
-      font-family: "SFMono-Regular", Consolas, monospace;
-      font-size: 10px;
-    }
-    button {
-      min-height: 36px;
-      padding: 9px 12px;
-      border: 0;
-      border-radius: 8px;
-      color: #fff;
-      background: var(--green);
-      font: inherit;
-      font-size: 11px;
-      font-weight: 750;
-      cursor: pointer;
-      transition: transform .12s, filter .12s, box-shadow .12s;
-    }
+    .help code { padding: 2px 5px; border: 1px solid #e5eee8; border-radius: 4px; color: #23764b; background: #f5faf7; font-family: "SFMono-Regular", Consolas, monospace; font-size: 10px; }
+    button { min-height: 36px; padding: 9px 12px; border: 0; border-radius: 8px; color: #fff; background: var(--green); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; transition: transform .12s, filter .12s, box-shadow .12s; }
     button:hover { filter: brightness(.96); }
     button:active { transform: translateY(1px); }
     button:focus-visible { outline: 3px solid rgba(21, 155, 88, .2); outline-offset: 2px; }
     button:disabled { opacity: .6; cursor: wait; }
-    .import-button {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      width: 100%;
-      margin-bottom: 10px;
-      border: 1px dashed #a9d9bb;
-      color: var(--green-dark);
-      background: #f4fbf6;
-    }
+    .import-button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-bottom: 10px; border: 1px dashed #a9d9bb; color: var(--green-dark); background: #f4fbf6; }
     .import-button:hover { background: #eaf8f0; }
     .interval-row { display: flex; gap: 9px; margin-top: 8px; }
     .template-row { display: flex; gap: 8px; margin: 8px 0 0; }
@@ -156,29 +68,8 @@
     .interval-row input { text-align: left; }
     #fixedIntervalGroup, #randomIntervalGroup { margin-top: 11px; }
     .interval-tip { margin: 9px 0 0; color: #849188; font-size: 10px; line-height: 1.45; }
-    .primary-action {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      width: 100%;
-      min-height: 43px;
-      margin: 2px 0 0;
-      border-radius: 10px;
-      background: linear-gradient(100deg, #19b96b, #0d8c50);
-      box-shadow: 0 5px 12px rgba(13, 140, 80, .18);
-      font-size: 13px;
-      letter-spacing: .1px;
-    }
-    #status {
-      margin: 10px 0 12px;
-      padding: 10px 12px;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      font-size: 11px;
-      line-height: 1.5;
-      overflow-wrap: anywhere;
-    }
+    .primary-action { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 43px; margin: 2px 0 0; border-radius: 10px; background: linear-gradient(100deg, #19b96b, #0d8c50); box-shadow: 0 5px 12px rgba(13, 140, 80, .18); font-size: 13px; letter-spacing: .1px; }
+    #status { margin: 10px 0 12px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
     #status:empty { display: none; }
     #status.success { border-color: #ccebd8; color: #17683d; background: #effaf3; }
     #status.error { border-color: #f1d0d0; color: #9b2929; background: #fff3f2; }
@@ -187,18 +78,7 @@
     .log-actions button { flex: 1; }
     #exportLogs { color: #176b42; background: #eaf7ef; }
     #clearLogs { color: #66736b; background: #f0f3f1; }
-    #logList {
-      max-height: 155px;
-      overflow-y: auto;
-      padding: 10px;
-      border: 1px solid #e8efea;
-      border-radius: 8px;
-      color: #6d7b72;
-      background: #fafcfb;
-      font-size: 10px;
-      line-height: 1.55;
-      overflow-wrap: anywhere;
-    }
+    #logList { max-height: 155px; overflow-y: auto; padding: 10px; border: 1px solid #e8efea; border-radius: 8px; color: #6d7b72; background: #fafcfb; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
     .log-item { padding: 7px 0; border-bottom: 1px solid #edf2ee; }
     .log-item:first-child { padding-top: 0; }
     .log-item:last-child { padding-bottom: 0; border-bottom: 0; }
@@ -206,43 +86,13 @@
     .log-item.sent { color: #187747; }
     .log-item.error { color: #a33c35; background: transparent; border: 0; border-bottom: 1px solid #edf2ee; border-radius: 0; }
     .log-item.skip { color: #98702a; }
-    .support-button {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 9px;
-      width: 100%;
-      min-height: 46px;
-      margin-top: 12px;
-      border: 1px solid #bfe8cf;
-      border-radius: 10px;
-      color: #087443;
-      background: #eaf8f0;
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 750;
-      transition: background .15s, transform .12s;
-    }
+    .support-button { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; margin-top: 12px; border: 1px solid #bfe8cf; border-radius: 10px; color: #087443; background: #eaf8f0; text-decoration: none; font-size: 12px; font-weight: 750; transition: background .15s, transform .12s; }
     .support-button:hover { background: #ddf3e6; }
     .support-button:active { transform: translateY(1px); }
     .support-button svg { width: 17px; height: 17px; fill: currentColor; }
-    .footer-links {
-      display: flex;
-      gap: 9px;
-      margin-top: 12px;
-    }
-    .footer-links .support-button {
-      flex: 1;
-      min-width: 0;
-      margin-top: 0;
-      padding: 0 10px;
-      font-size: 13px;
-    }
-    .custom-button {
-      border-color: #d5e6dc;
-      color: #365b46;
-      background: #fff;
-    }
+    .footer-links { display: flex; gap: 9px; margin-top: 12px; }
+    .footer-links .support-button { flex: 1; min-width: 0; margin-top: 0; padding: 0 10px; font-size: 13px; }
+    .custom-button { border-color: #d5e6dc; color: #365b46; background: #fff; }
     .custom-button:hover { background: #f0f7f2; }
     .footer { padding: 10px 0 2px; color: #9aa69e; text-align: center; font-size: 9px; letter-spacing: .15px; }
   </style>
@@ -259,9 +109,7 @@
       </div>
     </div>
   </header>
-
   <div class="connection"><span class="connection-dot"></span> Siapkan WhatsApp Web sebelum memulai pengiriman</div>
-
   <section class="panel form-group">
     <div class="section-heading"><span class="step">01</span><h2>Kontak penerima</h2><span class="section-note">Daftar target</span></div>
     <button id="importContacts" class="import-button" type="button"><span aria-hidden="true">⇧</span> Import kontak CSV / Excel</button>
@@ -269,7 +117,6 @@
     <p class="help">Format kolom: <b>Sapaan, Nama, WA</b>. Mendukung file CSV dan Excel (.xlsx). Gunakan kode negara, contoh <code>6281234567890</code>.</p>
     <textarea id="contactData" rows="5" placeholder="Bapak,Budi,6281234567890&#10;Ibu,Siti,6289876543210"></textarea>
   </section>
-
   <section class="panel form-group">
     <div class="section-heading"><span class="step">02</span><h2>Template pesan</h2><span class="section-note">Personalisasi</span></div>
     <p class="help">Gunakan variabel berikut untuk menyesuaikan pesan: <code>[Sapaan]</code> <code>[Nama]</code> <code>[WA]</code>.</p>
@@ -277,7 +124,6 @@
     <div class="template-row"><input id="templateName" type="text" placeholder="Nama template"><button id="saveTemplate" class="secondary-button" type="button">Simpan</button></div>
     <div class="template-row"><select id="savedTemplates"><option value="">Pilih template tersimpan</option></select><button id="deleteTemplate" class="secondary-button" type="button">Hapus</button></div>
   </section>
-
   <section class="panel form-group">
     <div class="section-heading"><span class="step">03</span><h2>Lampiran gambar</h2><span class="section-note">Opsional</span></div>
     <label for="imageAttachment">Pilih gambar untuk dikirim</label><input id="imageAttachment" type="file" accept="image/*">
@@ -292,54 +138,25 @@
   <section class="panel form-group">
     <div class="section-heading"><span class="step">05</span><h2>Pengaturan jeda</h2><span class="section-note">Interval pesan</span></div>
     <label for="intervalMode">Mode pengiriman</label>
-    <select id="intervalMode">
-      <option value="fixed">Tetap — setiap X detik</option>
-      <option value="random" selected>Acak — antara X sampai Y detik</option>
-    </select>
-    <div id="fixedIntervalGroup" style="display:none;">
-      <label for="fixedInterval">Kirim setiap (detik)</label>
-      <input type="number" id="fixedInterval" min="1" value="30">
-    </div>
-    <div id="randomIntervalGroup">
-      <label>Rentang jeda acak</label>
-      <div class="interval-row">
-        <div><label for="minInterval">Minimum (detik)</label><input type="number" id="minInterval" min="1" value="5"></div>
-        <div><label for="maxInterval">Maksimum (detik)</label><input type="number" id="maxInterval" min="1" value="30"></div>
-      </div>
-      <p class="interval-tip">Jeda dipilih secara acak untuk setiap kontak dalam rentang yang ditentukan.</p>
-    </div>
+    <select id="intervalMode"><option value="fixed">Tetap — setiap X detik</option><option value="random" selected>Acak — antara X sampai Y detik</option></select>
+    <div id="fixedIntervalGroup" style="display:none;"><label for="fixedInterval">Kirim setiap (detik)</label><input type="number" id="fixedInterval" min="1" value="30"></div>
+    <div id="randomIntervalGroup"><label>Rentang jeda acak</label><div class="interval-row"><div><label for="minInterval">Minimum (detik)</label><input type="number" id="minInterval" min="1" value="5"></div><div><label for="maxInterval">Maksimum (detik)</label><input type="number" id="maxInterval" min="1" value="30"></div></div><p class="interval-tip">Jeda dipilih secara acak untuk setiap kontak dalam rentang yang ditentukan.</p></div>
   </section>
-
   <section class="panel form-group">
     <div class="section-heading"><span class="step">06</span><h2>Jika terjadi kesalahan</h2><span class="section-note">Tindakan antrean</span></div>
-    <label for="errorAction">Tindakan otomatis</label>
-    <select id="errorAction">
-      <option value="pause" selected>Jeda antrean — tunggu tindakan saya</option>
-      <option value="skip">Lewati kontak gagal — lanjut berikutnya</option>
-    </select>
+    <label for="errorAction">Tindakan otomatis</label><select id="errorAction"><option value="pause" selected>Jeda antrean — tunggu tindakan saya</option><option value="skip">Lewati kontak gagal — lanjut berikutnya</option></select>
     <p class="interval-tip">Kesalahan tetap dicatat di laporan aktivitas pada kedua pilihan.</p>
   </section>
-
   <button id="startButton" class="primary-action"><span aria-hidden="true">➤</span> Kirim</button>
   <div id="status" role="status" aria-live="polite"></div>
-
   <section class="panel log-panel form-group">
     <div class="section-heading"><span class="step">07</span><h2>Laporan aktivitas</h2><span class="section-note">Riwayat proses</span></div>
-    <div class="log-actions">
-      <button id="exportLogs" type="button">Export Log CSV</button>
-      <button id="clearLogs" type="button">Hapus Log</button>
-    </div>
+    <div class="log-actions"><button id="exportLogs" type="button">Export Log CSV</button><button id="clearLogs" type="button">Hapus Log</button></div>
     <div id="logList">Belum ada aktivitas.</div>
   </section>
-
   <div class="footer-links">
-    <a class="support-button" href="https://wa.me/6281228080210" target="_blank" rel="noopener noreferrer">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l5.9-1.5A11.8 11.8 0 0 0 20.5 3.5ZM12 21a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.8 9.8 0 1 1 12 21Zm5.4-7.3c-.3-.2-1.7-.8-2-.9-.3-.1-.5-.2-.7.2-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.2-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>
-      Contact Support
-    </a>
-    <a class="support-button custom-button" href="https://wa.me/6281228080210?text=Halo%2C%20saya%20ingin%20request%20custom%20aplikasi%20WA%20BLAST." target="_blank" rel="noopener noreferrer">
-      Request Custom
-    </a>
+    <a class="support-button" href="https://wa.me/6281228080210" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l5.9-1.5A11.8 11.8 0 0 0 20.5 3.5ZM12 21a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.8 9.8 0 1 1 12 21Zm5.4-7.3c-.3-.2-1.7-.8-2-.9-.3-.1-.5-.2-.7.2-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.2-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>Contact Support</a>
+    <a class="support-button custom-button" href="https://wa.me/6281228080210?text=Halo%2C%20saya%20ingin%20request%20custom%20aplikasi%20WA%20BLAST." target="_blank" rel="noopener noreferrer">Request Custom</a>
   </div>
   <footer class="footer">WA BLAST · WORKSPACE</footer>
   <script src="popup.js"></script>
