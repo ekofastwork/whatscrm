@@ -142,7 +142,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           showStatus(response?.error || chrome.runtime.lastError?.message || 'Tidak bisa melanjutkan antrean.', 'error');
           return;
         }
-        renderStatus('Melanjutkan antrean. Interval baru: ' + Math.max(30, Number(intervalInput.value) || 30) + ' detik.');
+        renderStatus('Melanjutkan antrean. Batas atas interval acak: ' + Math.max(5, Number(intervalInput.value) || 30) + ' detik (acak mulai 5 detik).');
       });
       return;
     }
