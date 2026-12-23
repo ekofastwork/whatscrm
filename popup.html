@@ -32,9 +32,23 @@
     <textarea id="message" rows="4" placeholder="Halo [Sapaan] [Nama], kami ingin memperkenalkan layanan kami untuk [Perusahaan]. [Catatan]"></textarea>
   </div>
   <div class="form-group">
-    <label for="interval">Batas atas interval acak (detik):</label>
-    <div class="variables-info">Jeda antar pesan diacak mulai 5 detik hingga angka yang Anda isi. Contoh: 30 berarti acak 5–30 detik.</div>
-    <input type="number" id="interval" min="5" value="30">
+    <label for="intervalMode">Pengaturan interval pengiriman:</label>
+    <select id="intervalMode" style="width:100%;padding:8px;margin-bottom:10px;">
+      <option value="fixed">Interval tetap — setiap X detik</option>
+      <option value="random" selected>Interval acak — antara X sampai Y detik</option>
+    </select>
+    <div id="fixedIntervalGroup" style="display:none;">
+      <label for="fixedInterval">Kirim setiap (detik):</label>
+      <input type="number" id="fixedInterval" min="1" value="30">
+    </div>
+    <div id="randomIntervalGroup">
+      <label>Rentang interval acak (detik):</label>
+      <div style="display:flex;gap:8px;">
+        <input type="number" id="minInterval" min="1" value="5" placeholder="Dari">
+        <input type="number" id="maxInterval" min="1" value="30" placeholder="Sampai">
+      </div>
+      <div class="variables-info">Contoh: 5 sampai 30 detik berarti jeda dipilih secara acak dalam rentang tersebut.</div>
+    </div>
   </div>
   <button id="startButton">Start Sending</button>
   <div id="status"></div>
