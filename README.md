@@ -24,7 +24,7 @@ WhatsCRM is a Manifest V3 Chrome extension for managing a contact list and prepa
 1. Click the WhatsCRM extension icon.
 2. Click **Fetch Contacts from Database**.
 3. Enter a message template. Supported placeholders: `[Name]` and `[Company]`.
-4. Set the interval in seconds (minimum 5 seconds).
+4. Set the interval in seconds (minimum 30 seconds).
 5. Click **Start Sending**. The extension worker continues the queue even after the popup closes.
 6. Click **Stop Sending** from the popup to stop the queue.
 
