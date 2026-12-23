@@ -8,6 +8,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const minIntervalInput = document.getElementById('minInterval');
   const maxIntervalInput = document.getElementById('maxInterval');
   const errorActionInput = document.getElementById('errorAction');
+  const imageInput = document.getElementById('imageAttachment');
+  const imageFileName = document.getElementById('imageFileName');
+  const scheduleInput = document.getElementById('scheduleAt');
+  const templateNameInput = document.getElementById('templateName');
+  const savedTemplatesSelect = document.getElementById('savedTemplates');
   const fixedIntervalGroup = document.getElementById('fixedIntervalGroup');
   const randomIntervalGroup = document.getElementById('randomIntervalGroup');
 
@@ -32,6 +37,44 @@ document.addEventListener('DOMContentLoaded', async () => {
   const statusDiv = document.getElementById('status');
   const logList = document.getElementById('logList');
   const clearLogsButton = document.getElementById('clearLogs');
+
+  async function loadTemplates() {
+    const data = await chrome.storage.local.get('whatscrmTemplates');
+    const templates = Array.isArray(data.whatscrmTemplates) ? data.whatscrmTemplates : [];
+    savedTemplatesSelect.replaceChildren(new Option('Pilih template tersimpan', ''));
+    templates.forEach((item, index) => savedTemplatesSelect.add(new Option(item.name, String(index))));
+  }
+
+  document.getElementById('saveTemplate')?.addEventListener('click', async () => {
+    const name = templateNameInput.value.trim(), text = messageInput.value.trim();
+    if (!name || !text) { showStatus('Isi nama dan isi template terlebih dahulu.', 'error'); return; }
+    const data = await chrome.storage.local.get('whatscrmTemplates');
+    const templates = Array.isArray(data.whatscrmTemplates) ? data.whatscrmTemplates : [];
+    const index = templates.findIndex(item => item.name.toLowerCase() === name.toLowerCase());
+    const item = { name, text, updatedAt: new Date().toISOString() };
+    if (index >= 0) templates[index] = item; else templates.push(item);
+    await chrome.storage.local.set({ whatscrmTemplates: templates });
+    await loadTemplates(); showStatus('Template "' + name + '" berhasil disimpan.', 'success');
+  });
+  savedTemplatesSelect?.addEventListener('change', async () => {
+    if (savedTemplatesSelect.value === '') return;
+    const data = await chrome.storage.local.get('whatscrmTemplates');
+    const item = (data.whatscrmTemplates || [])[Number(savedTemplatesSelect.value)];
+    if (item) { messageInput.value = item.text; templateNameInput.value = item.name; showStatus('Template dimuat: ' + item.name, 'success'); }
+  });
+  document.getElementById('deleteTemplate')?.addEventListener('click', async () => {
+    if (savedTemplatesSelect.value === '') { showStatus('Pilih template yang ingin dihapus.', 'error'); return; }
+    const data = await chrome.storage.local.get('whatscrmTemplates');
+    const templates = Array.isArray(data.whatscrmTemplates) ? data.whatscrmTemplates : [];
+    const removed = templates.splice(Number(savedTemplatesSelect.value), 1)[0];
+    await chrome.storage.local.set({ whatscrmTemplates: templates }); await loadTemplates();
+    showStatus('Template "' + (removed?.name || '') + '" dihapus.', 'success');
+  });
+  imageInput?.addEventListener('change', () => {
+    const file = imageInput.files?.[0];
+    imageFileName.textContent = file ? file.name + ' (' + Math.round(file.size / 1024) + ' KB)' : 'Belum ada gambar dipilih.';
+  });
+  document.getElementById('clearSchedule')?.addEventListener('click', () => { scheduleInput.value = ''; });
 
   function renderLogs(logs = []) {
     if (!logList) return;
@@ -288,6 +331,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  async function readImageAttachment() {
+    const file = imageInput?.files?.[0];
+    if (!file) return null;
+    if (!file.type.startsWith('image/')) throw new Error('Lampiran harus berupa gambar.');
+    if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran gambar maksimal 5 MB.');
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader(); reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Gagal membaca gambar.')); reader.readAsDataURL(file);
+    });
+    return { name: file.name, type: file.type, dataUrl };
+  }
+
   startButton.addEventListener('click', async () => {
     const current = await chrome.runtime.sendMessage({ type: 'GET_STATUS' });
     if (current?.queue?.running) {
@@ -327,20 +382,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     let intervalSettings;
     try { intervalSettings = getIntervalSettings(); } catch (error) { showStatus(error.message, 'error'); return; }
 
+    let image, scheduledAt;
+    try {
+      image = await readImageAttachment();
+      scheduledAt = scheduleInput.value ? new Date(scheduleInput.value).getTime() : null;
+      if (scheduledAt && (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now())) throw new Error('Jadwal harus berada di waktu mendatang.');
+    } catch (error) { showStatus(error.message, 'error'); return; }
+
     startButton.disabled = true;
     chrome.runtime.sendMessage({
-      type: 'START_QUEUE',
-      contacts,
-      template: messageInput.value,
-      ...intervalSettings,
-      errorAction: errorActionInput.value
+      type: 'START_QUEUE', contacts, template: messageInput.value,
+      ...intervalSettings, errorAction: errorActionInput.value, image, scheduledAt
     }, response => {
       startButton.disabled = false;
       if (chrome.runtime.lastError || !response?.ok) {
         showStatus(response?.error || chrome.runtime.lastError?.message || 'Could not start queue.', 'error');
         return;
       }
-      renderStatus('Sending started. WhatsApp Web will open in a tab.');
+      renderStatus(scheduledAt ? 'Pengiriman dijadwalkan pada ' + new Date(scheduledAt).toLocaleString() + '.' : 'Pengiriman dimulai. WhatsApp Web akan dibuka di tab baru.');
     });
   });
 
@@ -350,6 +409,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   renderStatus('Ready');
   loadLogs();
+  loadTemplates();
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.whatscrmLogs) renderLogs(changes.whatscrmLogs.newValue || []);
   });
