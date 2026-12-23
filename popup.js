@@ -5,7 +5,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const intervalInput = document.getElementById('interval');
   const startButton = document.getElementById('startButton');
   const statusDiv = document.getElementById('status');
-  let contacts = [];
 
   function showStatus(message, type = '') {
     statusDiv.textContent = message;
@@ -16,9 +15,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     showStatus(status || 'Ready');
     chrome.runtime.sendMessage({ type: 'GET_STATUS' }, response => {
       if (chrome.runtime.lastError || !response?.ok) return;
-      const running = Boolean(response.queue?.running);
-      startButton.textContent = running ? 'Stop Sending' : 'Start Sending';
+      startButton.textContent = response.queue?.running ? 'Stop Sending' : 'Start Sending';
     });
+  }
+
+  // Parse CSV rows, including quoted values containing commas.
+  function parseCsvLine(line) {
+    const values = [];
+    let value = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"' && line[i + 1] === '"' && quoted) {
+        value += '"';
+        i++;
+      } else if (char === '"') {
+        quoted = !quoted;
+      } else if (char === ',' && !quoted) {
+        values.push(value.trim());
+        value = '';
+      } else {
+        value += char;
+      }
+    }
+    values.push(value.trim());
+    return values;
+  }
+
+  function readManualContacts() {
+    const lines = contactData.value.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+    const parsed = [];
+    const invalid = [];
+
+    lines.forEach((line, index) => {
+      const columns = parseCsvLine(line);
+      if (index === 0 && /^name$/i.test(columns[0] || '')) return;
+      if (columns.length < 3 || !columns[2]) {
+        invalid.push(index + 1);
+        return;
+      }
+      parsed.push({
+        name: columns[0] || '',
+        company: columns[1] || '',
+        phone: columns.slice(2).join(',').replace(/[\\s()-]/g, '')
+      });
+    });
+
+    if (invalid.length) {
+      throw new Error('Baris ' + invalid.join(', ') + ' tidak valid. Gunakan format Nama,Perusahaan,Nomor HP.');
+    }
+    if (!parsed.length) {
+      throw new Error('Masukkan minimal satu kontak dengan format Nama,Perusahaan,Nomor HP.');
+    }
+    return parsed;
   }
 
   fetchButton.addEventListener('click', async () => {
@@ -26,20 +75,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     showStatus('Loading contacts…');
     try {
       const response = await fetch('https://whatscrm-1ng2.ethiodeploy.app/api.php');
-      if (!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
+      if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
       const data = await response.json();
       if (data.status !== 'success' || !Array.isArray(data.data)) {
         throw new Error(data.message || 'Unexpected API response.');
       }
-      contacts = data.data.map(item => ({
+      const contacts = data.data.map(item => ({
         name: item.name || '',
         company: item.company ?? item.company_name ?? '',
         phone: String(item.phone ?? item.phone_number ?? '')
       }));
-      contactData.value = contacts.map(c => `${c.name},${c.company},${c.phone}`).join('\n');
-      showStatus(`${contacts.length} contacts loaded.`, 'success');
+      contactData.value = contacts.map(c =>
+        [c.name, c.company, c.phone].map(v => String(v).includes(',') ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')
+      ).join('\\n');
+      showStatus(contacts.length + ' contacts loaded. You can edit this list manually.', 'success');
     } catch (error) {
-      showStatus(`Could not load contacts: ${error.message}`, 'error');
+      showStatus('Database fetch gagal: ' + error.message + '. Kontak tetap bisa dimasukkan manual di kolom Contact Information.', 'error');
     } finally {
       fetchButton.disabled = false;
     }
@@ -52,14 +103,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderStatus('Sending stopped.');
       return;
     }
-    if (!contacts.length) {
-      showStatus('Load contacts from the database first.', 'error');
+
+    let contacts;
+    try {
+      contacts = readManualContacts();
+    } catch (error) {
+      showStatus(error.message, 'error');
       return;
     }
+
     if (!messageInput.value.trim()) {
       showStatus('Enter a message template first.', 'error');
       return;
     }
+
     startButton.disabled = true;
     chrome.runtime.sendMessage({
       type: 'START_QUEUE',
