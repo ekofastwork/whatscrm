@@ -12,6 +12,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     resumeQueue(message.interval).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
+  if (message?.type === 'PROCESS_NEXT') {
+    chrome.alarms.clear(ALARM_NAME).then(() => processNextMessage());
+    return;
+  }
   if (message?.type === 'STOP_QUEUE') {
     stopQueue().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -31,7 +35,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
 async function startQueue(message) {
   const contacts = Array.isArray(message.contacts) ? message.contacts : [];
   const template = String(message.template || '').trim();
-  const interval = Math.max(30, Number(message.interval) || 30);
+  const interval = Math.max(5, Number(message.interval) || 30);
   if (!contacts.length) throw new Error('No contacts loaded.');
   if (!template) throw new Error('Enter a message template first.');
 
@@ -50,7 +54,7 @@ async function resumeQueue(newInterval) {
     throw new Error('Tidak ada antrean yang bisa dilanjutkan. Masukkan kontak lalu mulai lagi.');
   }
   if (newInterval !== undefined && newInterval !== null && newInterval !== '') {
-    queue.interval = Math.max(30, Number(newInterval) || 30);
+    queue.interval = Math.max(5, Number(newInterval) || 30);
   }
   queue.running = true;
   await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Melanjutkan antrean… Interval: ' + queue.interval + ' detik.' });
@@ -188,8 +192,28 @@ async function advance(queue, status) {
     await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Antrean selesai.' });
     return;
   }
-  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Kontak berikutnya dijadwalkan dalam ' + queue.interval + ' detik.' });
-  await chrome.alarms.create(ALARM_NAME, { delayInMinutes: queue.interval / 60 });
+  const delaySeconds = Math.floor(5 + Math.random() * (Math.max(5, queue.interval) - 5 + 1));
+  queue.nextDelaySeconds = delaySeconds;
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Kontak berikutnya dijadwalkan dalam ' + delaySeconds + ' detik (acak 5–' + queue.interval + ' detik).' });
+
+  // Chrome alarms have a 30-second minimum on current Chrome versions.
+  // Use a timer in the WhatsApp tab for short delays, with an alarm as a recovery fallback.
+  await chrome.alarms.create(ALARM_NAME, { delayInMinutes: Math.max(0.5, delaySeconds / 60) });
+  if (queue.tabId) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: queue.tabId },
+        args: [delaySeconds * 1000],
+        func: delayMs => {
+          setTimeout(() => {
+            try { chrome.runtime.sendMessage({ type: 'PROCESS_NEXT' }); } catch (_) {}
+          }, delayMs);
+        }
+      });
+    } catch (_) {
+      // The alarm remains as a fallback if the WhatsApp tab is unavailable.
+    }
+  }
 }
 
 function waitForTab(tabId) {
