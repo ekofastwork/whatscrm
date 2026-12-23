@@ -99,7 +99,7 @@ async function processNextMessage() {
   }
 
   const values = {
-    salutation: String(contact.salutation || ''),
+    sapaan: String(contact.salutation || ''),
     name: String(contact.name || ''),
     wa: phone,
     company: String(contact.company || ''),
