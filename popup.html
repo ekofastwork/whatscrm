@@ -5,82 +5,280 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WA BLAST</title>
   <style>
+    :root {
+      color-scheme: light;
+      --green: #159b58;
+      --green-dark: #087443;
+      --green-soft: #eaf8f0;
+      --ink: #172b22;
+      --muted: #718078;
+      --line: #e5eee8;
+      --surface: #ffffff;
+      --page: #f4f8f5;
+    }
     * { box-sizing: border-box; }
-    body { width: 380px; padding: 16px; margin: 0; font-family: Arial, sans-serif; color: #202124; background: #f7f9fa; }
-    h2 { margin: 0 0 16px; font-size: 19px; }
-    .panel { background: #fff; border: 1px solid #e2e6e9; border-radius: 9px; padding: 13px; margin-bottom: 13px; }
-    .form-group { margin-bottom: 0; }
-    label { display: block; margin: 0 0 7px; font-size: 13px; font-weight: 700; }
-    input, textarea, select { width: 100%; padding: 9px 10px; margin: 0; border: 1px solid #cbd2d8; border-radius: 6px; background: #fff; color: #202124; font: inherit; font-size: 13px; }
-    textarea { resize: vertical; line-height: 1.45; }
-    .help { margin: 0 0 8px; color: #667085; font-size: 11px; line-height: 1.5; }
-    .help code { color: #344054; background: #f0f2f4; padding: 1px 4px; border-radius: 3px; }
-    button { width: 100%; padding: 10px 12px; border: 0; border-radius: 6px; background: #25D366; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
-    button:hover { filter: brightness(.95); }
-    .fetch-button { margin-bottom: 12px; background: #128C4A; }
-    .interval-row { display: flex; gap: 8px; margin-top: 7px; }
+    body {
+      width: 420px;
+      max-height: 600px;
+      overflow-y: auto;
+      padding: 16px;
+      margin: 0;
+      color: var(--ink);
+      background: var(--page);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-size: 13px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 2px 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 42px;
+      border-radius: 13px;
+      color: #fff;
+      background: linear-gradient(145deg, #20c878, #087443);
+      box-shadow: 0 5px 13px rgba(12, 133, 76, .2);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -.7px;
+    }
+    .brand-copy h1 { margin: 0; font-size: 18px; line-height: 1.2; letter-spacing: -.45px; }
+    .brand-copy p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .edition {
+      padding: 6px 9px;
+      border: 1px solid #d8eee1;
+      border-radius: 999px;
+      color: var(--green-dark);
+      background: #f0fbf4;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .7px;
+      white-space: nowrap;
+    }
+    .connection {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0 0 13px;
+      padding: 9px 11px;
+      border: 1px solid #dcefe3;
+      border-radius: 9px;
+      color: #35654b;
+      background: #f0faf4;
+      font-size: 11px;
+    }
+    .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: #20b76b; box-shadow: 0 0 0 3px #d8f3e3; }
+    .panel {
+      margin: 0 0 11px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: 0 2px 7px rgba(25, 65, 43, .035);
+    }
+    .section-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+    .step {
+      display: grid;
+      place-items: center;
+      width: 25px;
+      height: 25px;
+      flex: 0 0 25px;
+      border-radius: 8px;
+      color: var(--green-dark);
+      background: var(--green-soft);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .section-heading h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: -.1px; }
+    .section-note { margin-left: auto; color: #98a69e; font-size: 10px; }
+    label { display: block; margin: 0 0 7px; color: #34483c; font-size: 11px; font-weight: 700; }
+    input, textarea, select {
+      display: block;
+      width: 100%;
+      margin: 0;
+      padding: 10px 11px;
+      border: 1px solid #dce6df;
+      border-radius: 8px;
+      outline: none;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 12px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: #54bd83;
+      box-shadow: 0 0 0 3px rgba(32, 184, 105, .11);
+    }
+    textarea { resize: vertical; line-height: 1.55; min-height: 76px; }
+    .help { margin: 0 0 9px; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+    .help code {
+      padding: 2px 5px;
+      border: 1px solid #e5eee8;
+      border-radius: 4px;
+      color: #23764b;
+      background: #f5faf7;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+    }
+    button {
+      min-height: 36px;
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--green);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform .12s, filter .12s, box-shadow .12s;
+    }
+    button:hover { filter: brightness(.96); }
+    button:active { transform: translateY(1px); }
+    button:focus-visible { outline: 3px solid rgba(21, 155, 88, .2); outline-offset: 2px; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .import-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: 100%;
+      margin-bottom: 10px;
+      border: 1px dashed #a9d9bb;
+      color: var(--green-dark);
+      background: #f4fbf6;
+    }
+    .import-button:hover { background: #eaf8f0; }
+    .interval-row { display: flex; gap: 9px; margin-top: 8px; }
     .interval-row > div { flex: 1; min-width: 0; }
-    .interval-row label { font-size: 11px; font-weight: 600; color: #475467; }
-    #startButton { padding: 12px; font-size: 14px; }
-    #status { margin: 10px 0 13px; padding: 9px; border-radius: 6px; font-size: 12px; overflow-wrap: anywhere; }
+    .interval-row label { color: #68796f; font-size: 10px; }
+    .interval-row input { text-align: left; }
+    #fixedIntervalGroup, #randomIntervalGroup { margin-top: 11px; }
+    .interval-tip { margin: 9px 0 0; color: #849188; font-size: 10px; line-height: 1.45; }
+    .primary-action {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 43px;
+      margin: 2px 0 0;
+      border-radius: 10px;
+      background: linear-gradient(100deg, #19b96b, #0d8c50);
+      box-shadow: 0 5px 12px rgba(13, 140, 80, .18);
+      font-size: 13px;
+      letter-spacing: .1px;
+    }
+    #status {
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
     #status:empty { display: none; }
-    .success { background: #d4edda; color: #155724; }
-    .error { background: #f8d7da; color: #721c24; }
+    #status.success { border-color: #ccebd8; color: #17683d; background: #effaf3; }
+    #status.error { border-color: #f1d0d0; color: #9b2929; background: #fff3f2; }
+    .log-panel { margin-top: 11px; }
     .log-actions { display: flex; gap: 8px; margin-bottom: 9px; }
     .log-actions button { flex: 1; }
-    #exportLogs { background: #128C4A; }
-    #clearLogs { background: #777; }
-    #logList { max-height: 180px; overflow-y: auto; border: 1px solid #e2e6e9; border-radius: 6px; padding: 9px; font-size: 11px; line-height: 1.5; background: #fafafa; overflow-wrap: anywhere; }
+    #exportLogs { color: #176b42; background: #eaf7ef; }
+    #clearLogs { color: #66736b; background: #f0f3f1; }
+    #logList {
+      max-height: 155px;
+      overflow-y: auto;
+      padding: 10px;
+      border: 1px solid #e8efea;
+      border-radius: 8px;
+      color: #6d7b72;
+      background: #fafcfb;
+      font-size: 10px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    .log-item { padding: 7px 0; border-bottom: 1px solid #edf2ee; }
+    .log-item:first-child { padding-top: 0; }
+    .log-item:last-child { padding-bottom: 0; border-bottom: 0; }
+    .log-item small { display: block; margin-bottom: 2px; color: #96a39a; font-size: 9px; }
+    .log-item.sent { color: #187747; }
+    .log-item.error { color: #a33c35; background: transparent; border: 0; border-bottom: 1px solid #edf2ee; border-radius: 0; }
+    .log-item.skip { color: #98702a; }
+    .footer { padding: 12px 0 2px; color: #9aa69e; text-align: center; font-size: 9px; letter-spacing: .15px; }
   </style>
 </head>
 <body>
-  <h2>WA BLAST</h2>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">WA</div>
+      <div class="brand-copy">
+        <h1>WA BLAST</h1>
+        <p>WhatsApp messaging workspace</p>
+      </div>
+    </div>
+    <span class="edition">PRO TOOL</span>
+  </header>
+
+  <div class="connection"><span class="connection-dot"></span> Siapkan WhatsApp Web sebelum memulai pengiriman</div>
 
   <section class="panel form-group">
-    <label for="contactData">1. Kontak penerima</label>
-    <button id="importContacts" class="fetch-button" type="button">Import Kontak CSV</button>
+    <div class="section-heading"><span class="step">01</span><h2>Kontak penerima</h2><span class="section-note">Daftar target</span></div>
+    <button id="importContacts" class="import-button" type="button"><span aria-hidden="true">⇧</span> Import kontak dari CSV</button>
     <input id="contactFile" type="file" accept=".csv,text/csv" style="display:none;">
-    <p class="help">Urutan kolom: <b>Sapaan, Nama, WA</b>. Satu kontak per baris. Nomor WA gunakan kode negara, contoh <code>6281234567890</code>.</p>
-    <textarea id="contactData" rows="6" placeholder="Bapak,Budi,6281234567890&#10;Ibu,Siti,6289876543210"></textarea>
+    <p class="help">Format kolom: <b>Sapaan, Nama, WA</b>. Satu kontak per baris. Gunakan kode negara, contoh <code>6281234567890</code>.</p>
+    <textarea id="contactData" rows="5" placeholder="Bapak,Budi,6281234567890&#10;Ibu,Siti,6289876543210"></textarea>
   </section>
 
   <section class="panel form-group">
-    <label for="message">2. Template pesan</label>
-    <p class="help">Variabel yang tersedia: <code>[Sapaan]</code>, <code>[Nama]</code>, <code>[WA]</code>.</p>
-    <textarea id="message" rows="5" placeholder="Halo [Sapaan] [Nama], apa kabar? Kami ingin menghubungi Anda."></textarea>
+    <div class="section-heading"><span class="step">02</span><h2>Template pesan</h2><span class="section-note">Personalisasi</span></div>
+    <p class="help">Gunakan variabel berikut untuk menyesuaikan pesan: <code>[Sapaan]</code> <code>[Nama]</code> <code>[WA]</code>.</p>
+    <textarea id="message" rows="4" placeholder="Halo [Sapaan] [Nama], apa kabar? Kami ingin menghubungi Anda."></textarea>
   </section>
 
   <section class="panel form-group">
-    <label for="intervalMode">3. Jeda pengiriman</label>
+    <div class="section-heading"><span class="step">03</span><h2>Pengaturan jeda</h2><span class="section-note">Interval pesan</span></div>
+    <label for="intervalMode">Mode pengiriman</label>
     <select id="intervalMode">
       <option value="fixed">Tetap — setiap X detik</option>
       <option value="random" selected>Acak — antara X sampai Y detik</option>
     </select>
-    <div id="fixedIntervalGroup" style="display:none;margin-top:10px;">
+    <div id="fixedIntervalGroup" style="display:none;">
       <label for="fixedInterval">Kirim setiap (detik)</label>
       <input type="number" id="fixedInterval" min="1" value="30">
     </div>
-    <div id="randomIntervalGroup" style="margin-top:10px;">
+    <div id="randomIntervalGroup">
       <label>Rentang jeda acak</label>
       <div class="interval-row">
         <div><label for="minInterval">Minimum (detik)</label><input type="number" id="minInterval" min="1" value="5"></div>
         <div><label for="maxInterval">Maksimum (detik)</label><input type="number" id="maxInterval" min="1" value="30"></div>
       </div>
-      <p class="help" style="margin:8px 0 0;">Contoh: 5–30 detik. Jeda dipilih secara acak untuk setiap kontak.</p>
+      <p class="interval-tip">Jeda dipilih secara acak untuk setiap kontak dalam rentang yang ditentukan.</p>
     </div>
   </section>
 
-  <button id="startButton">Kirim</button>
-  <div id="status"></div>
+  <button id="startButton" class="primary-action"><span aria-hidden="true">➤</span> Kirim</button>
+  <div id="status" role="status" aria-live="polite"></div>
 
-  <section class="panel form-group">
-    <label>Laporan aktivitas</label>
+  <section class="panel log-panel form-group">
+    <div class="section-heading"><span class="step">04</span><h2>Laporan aktivitas</h2><span class="section-note">Riwayat proses</span></div>
     <div class="log-actions">
-      <button id="exportLogs" type="button">Export Log (CSV)</button>
+      <button id="exportLogs" type="button">Export Log CSV</button>
       <button id="clearLogs" type="button">Hapus Log</button>
     </div>
     <div id="logList">Belum ada aktivitas.</div>
   </section>
+
+  <footer class="footer">WA BLAST · WORKSPACE</footer>
   <script src="popup.js"></script>
 </body>
 </html>
