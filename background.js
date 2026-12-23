@@ -2,6 +2,7 @@ const QUEUE_KEY = 'whatscrmQueue';
 const STATUS_KEY = 'whatscrmStatus';
 const LOG_KEY = 'whatscrmLogs';
 const ALARM_NAME = 'whatscrm-next-message';
+const SCHEDULE_ALARM = 'whatscrm-scheduled-start';
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === 'START_QUEUE') {
@@ -30,7 +31,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === ALARM_NAME) processNextMessage();
+  if (alarm.name === SCHEDULE_ALARM) startScheduledQueue();
 });
+
+async function startScheduledQueue() {
+  const data = await chrome.storage.local.get(QUEUE_KEY);
+  const queue = data[QUEUE_KEY];
+  if (!queue || !queue.scheduled || queue.running) return;
+  queue.scheduled = false; queue.running = true;
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Jadwal tiba. Memulai pengiriman…' });
+  await addLog('INFO', 'Jadwal pengiriman dimulai otomatis.');
+  await processNextMessage();
+}
 
 async function startQueue(message) {
   const contacts = Array.isArray(message.contacts) ? message.contacts : [];
@@ -43,11 +55,19 @@ async function startQueue(message) {
   if (!contacts.length) throw new Error('No contacts loaded.');
   if (!template) throw new Error('Enter a message template first.');
 
-  const queue = { contacts, template, interval, intervalMode, minInterval, maxInterval, index: 0, tabId: null, running: true };
-  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Starting…' });
-  await addLog('INFO', 'Antrean dimulai: ' + contacts.length + ' kontak. ' + intervalDescription(queue) + '.');
-  await chrome.alarms.clear(ALARM_NAME);
-  await processNextMessage();
+  const scheduledAt = Number(message.scheduledAt) || null;
+  if (scheduledAt && scheduledAt <= Date.now()) throw new Error('Jadwal harus berada di waktu mendatang.');
+  const queue = {
+    contacts, template, interval, intervalMode, minInterval, maxInterval, index: 0,
+    tabId: null, running: !scheduledAt, scheduled: Boolean(scheduledAt),
+    errorAction: message.errorAction === 'skip' ? 'skip' : 'pause',
+    image: message.image && typeof message.image.dataUrl === 'string' ? message.image : null
+  };
+  await chrome.alarms.clear(ALARM_NAME); await chrome.alarms.clear(SCHEDULE_ALARM);
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: scheduledAt ? 'Pengiriman dijadwalkan pada ' + new Date(scheduledAt).toLocaleString() : 'Starting…' });
+  await addLog('INFO', scheduledAt ? 'Antrean ' + contacts.length + ' kontak dijadwalkan pada ' + new Date(scheduledAt).toLocaleString() + '.' : 'Antrean dimulai: ' + contacts.length + ' kontak. ' + intervalDescription(queue) + '.');
+  if (scheduledAt) await chrome.alarms.create(SCHEDULE_ALARM, { when: scheduledAt });
+  else await processNextMessage();
   return { ok: true };
 }
 
@@ -71,7 +91,8 @@ async function resumeQueue(settings = {}) {
   }
   queue.interval = queue.maxInterval || queue.interval || 30;
   if (settings.errorAction === 'pause' || settings.errorAction === 'skip') queue.errorAction = settings.errorAction;
-  queue.running = true;
+  await chrome.alarms.clear(SCHEDULE_ALARM);
+  queue.scheduled = false; queue.running = true;
   if (queue.errorAction === 'skip' && queue.failedContactIndex === queue.index) {
     const failedContact = queue.contacts[queue.index];
     delete queue.failedContactIndex;
@@ -90,12 +111,13 @@ async function resumeQueue(settings = {}) {
 
 async function stopQueue() {
   await chrome.alarms.clear(ALARM_NAME);
+  await chrome.alarms.clear(SCHEDULE_ALARM);
   const data = await chrome.storage.local.get(QUEUE_KEY);
   const queue = data[QUEUE_KEY];
   if (queue) {
-    queue.running = false;
-    await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Sending stopped.' });
-    await addLog('INFO', 'Antrean dihentikan oleh pengguna.');
+    queue.running = false; queue.scheduled = false;
+    await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Antrean dijeda.' });
+    await addLog('INFO', 'Antrean dijeda oleh pengguna.');
   } else {
     await chrome.storage.local.set({ [STATUS_KEY]: 'Ready' });
   }
@@ -153,8 +175,8 @@ async function processNextMessage() {
     await waitForTab(tab.id);
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      args: [message],
-      func: async expectedMessage => {
+      args: [message, queue.image || null],
+      func: async (expectedMessage, imageAttachment) => {
         const normalize = value => String(value || '').replace(/\s+/g, ' ').trim();
         const expected = normalize(expectedMessage);
         const deadline = Date.now() + 60000;
@@ -177,6 +199,31 @@ async function processNextMessage() {
             : sendIcon?.closest('button,[role="button"]');
 
           if (composer && expected && currentText.includes(expected) && sendButton && !sendButton.disabled) {
+            if (imageAttachment?.dataUrl) {
+              try {
+                let imageInput = document.querySelector('input[type="file"][accept*="image"], input[type="file"][accept*="*"]');
+                if (!imageInput) {
+                  const attach = document.querySelector('footer button[aria-label*="Attach"], footer button[aria-label*="Lampir"], footer button[title*="Attach"], footer button[title*="Lampir"], footer [data-testid="attach-menu-plus"], footer [data-icon="plus"]');
+                  (attach?.closest('button,[role="button"]') || attach)?.click();
+                  await new Promise(resolve => setTimeout(resolve, 500));
+                  imageInput = document.querySelector('input[type="file"][accept*="image"], input[type="file"][accept*="*"]');
+                }
+                if (!imageInput) return { sent: false, reason: 'Kolom lampiran gambar WhatsApp tidak ditemukan.' };
+                const blob = await (await fetch(imageAttachment.dataUrl)).blob();
+                const file = new File([blob], imageAttachment.name || 'wa-blast-image', { type: imageAttachment.type || blob.type });
+                const transfer = new DataTransfer(); transfer.items.add(file);
+                imageInput.files = transfer.files;
+                imageInput.dispatchEvent(new Event('input', { bubbles: true }));
+                imageInput.dispatchEvent(new Event('change', { bubbles: true }));
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                const caption = document.querySelector('[data-testid="media-caption-input-container"] [contenteditable="true"], [data-testid="media-caption-input"] [contenteditable="true"]');
+                if (caption) { caption.focus(); document.execCommand('insertText', false, expectedMessage); }
+                const mediaSend = document.querySelector('div[role="dialog"] button[aria-label="Send"], div[role="dialog"] button[aria-label="Kirim"], div[role="dialog"] [data-testid="send"]');
+                const mediaButton = mediaSend?.matches('button,[role="button"]') ? mediaSend : mediaSend?.closest('button,[role="button"]');
+                if (mediaButton && !mediaButton.disabled) { mediaButton.click(); return { sent: true, reason: 'Lampiran gambar diproses untuk dikirim.' }; }
+                return { sent: false, reason: 'Pratinjau gambar terbuka tetapi tombol kirim lampiran tidak ditemukan.' };
+              } catch (attachmentError) { return { sent: false, reason: 'Gagal menyiapkan lampiran gambar: ' + attachmentError.message }; }
+            }
             sendButton.click();
             return { sent: true, reason: 'Perintah pengiriman dijalankan.' };
           }
