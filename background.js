@@ -101,17 +101,13 @@ async function processNextMessage() {
   const values = {
     sapaan: String(contact.salutation || ''),
     nama: String(contact.name || ''),
-    wa: phone,
-    perusahaan: String(contact.company || ''),
-    catatan: String(contact.notes || '')
+    wa: phone
   };
   let message = queue.template;
   const aliases = {
-    sapaan: ['[Sapaan]', '[SAPAAN]', '{{sapaan}}', '[Salutation]'],
-    nama: ['[Nama]', '[NAMA]', '{{nama}}', '[Name]'],
-    wa: ['[WA]', '[Wa]', '{{wa}}', '[Phone]'],
-    perusahaan: ['[Perusahaan]', '[PERUSAHAAN]', '{{perusahaan}}', '[Company]'],
-    catatan: ['[Catatan]', '[CATATAN]', '{{catatan}}', '[Notes]']
+    sapaan: ['[Sapaan]', '[SAPAAN]', '{{sapaan}}'],
+    nama: ['[Nama]', '[NAMA]', '{{nama}}'],
+    wa: ['[WA]', '[Wa]', '{{wa}}']
   };
   for (const [key, tokens] of Object.entries(aliases)) {
     for (const token of tokens) message = message.replaceAll(token, values[key]);
