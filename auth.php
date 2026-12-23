@@ -1,78 +1,87 @@
 <?php
-header('Access-Control-Allow-Origin: *');
-header('Content-Type: application/json');
-header('Access-Control-Allow-Methods: POST');
-header('Access-Control-Allow-Headers: Content-Type');
+require_once __DIR__ . '/db.php';
 
-$host = 'localhost';
-$dbname = 'whatsapp_sender';
-$username = 'root';
-$password = '';
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+header('Content-Type: application/json; charset=utf-8');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['status' => 'error', 'message' => 'Method not allowed']);
+    exit;
+}
 
 try {
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname", $username, $password);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-    // Get POST data
     $data = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($data)) {
+        http_response_code(400);
+        echo json_encode(['status' => 'error', 'message' => 'Invalid JSON request']);
+        exit;
+    }
+
+    $pdo = getDatabaseConnection();
     $action = $data['action'] ?? '';
 
     if ($action === 'register') {
-        // Check if email already exists
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
-        $stmt->execute([$data['email']]);
-        if ($stmt->rowCount() > 0) {
-            echo json_encode([
-                'status' => 'error',
-                'message' => 'Email already registered'
-            ]);
+        $name = trim($data['name'] ?? '');
+        $email = filter_var(trim($data['email'] ?? ''), FILTER_VALIDATE_EMAIL);
+        $password = $data['password'] ?? '';
+
+        if ($name === '' || !$email || strlen($password) < 8) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Enter a valid name and email. Password must be at least 8 characters.']);
             exit;
         }
 
-        // Hash password
-        $hashedPassword = password_hash($data['password'], PASSWORD_DEFAULT);
-
-        // Insert new user
-        $stmt = $pdo->prepare("INSERT INTO users (name, email, password) VALUES (?, ?, ?)");
-        $stmt->execute([$data['name'], $data['email'], $hashedPassword]);
-
-        echo json_encode([
-            'status' => 'success',
-            'message' => 'Registration successful'
-        ]);
-    }
-    elseif ($action === 'login') {
-        // Get user by email
-        $stmt = $pdo->prepare("SELECT id, name, email, password FROM users WHERE email = ?");
-        $stmt->execute([$data['email']]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if ($user && password_verify($data['password'], $user['password'])) {
-            // Remove password from user data
-            unset($user['password']);
-            
-            echo json_encode([
-                'status' => 'success',
-                'message' => 'Login successful',
-                'user' => $user
-            ]);
-        } else {
-            echo json_encode([
-                'status' => 'error',
-                'message' => 'Invalid email or password'
-            ]);
+        $stmt = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
+        $stmt->execute([$email]);
+        if ($stmt->fetch()) {
+            echo json_encode(['status' => 'error', 'message' => 'Email already registered']);
+            exit;
         }
+
+        $stmt = $pdo->prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)');
+        $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
+        echo json_encode(['status' => 'success', 'message' => 'Registration successful']);
+        exit;
     }
-    else {
-        echo json_encode([
-            'status' => 'error',
-            'message' => 'Invalid action'
-        ]);
+
+    if ($action === 'login') {
+        $email = filter_var(trim($data['email'] ?? ''), FILTER_VALIDATE_EMAIL);
+        $password = $data['password'] ?? '';
+        if (!$email || $password === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Email and password are required']);
+            exit;
+        }
+
+        $stmt = $pdo->prepare('SELECT id, name, email, password FROM users WHERE email = ? LIMIT 1');
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if ($user && password_verify($password, $user['password'])) {
+            unset($user['password']);
+            echo json_encode(['status' => 'success', 'message' => 'Login successful', 'user' => $user]);
+        } else {
+            http_response_code(401);
+            echo json_encode(['status' => 'error', 'message' => 'Invalid email or password']);
+        }
+        exit;
     }
-} catch(PDOException $e) {
+
+    http_response_code(400);
+    echo json_encode(['status' => 'error', 'message' => 'Invalid action']);
+} catch (Throwable $e) {
+    error_log($e->__toString());
+    http_response_code(500);
     echo json_encode([
         'status' => 'error',
-        'message' => 'Database error: ' . $e->getMessage()
+        'message' => 'Server/database error. Check that MySQL is added and the SQL tables are imported.'
     ]);
 }
-?> 
