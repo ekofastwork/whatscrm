@@ -70,7 +70,17 @@ async function resumeQueue(settings = {}) {
     queue.maxInterval = max;
   }
   queue.interval = queue.maxInterval || queue.interval || 30;
+  if (settings.errorAction === 'pause' || settings.errorAction === 'skip') queue.errorAction = settings.errorAction;
   queue.running = true;
+  if (queue.errorAction === 'skip' && queue.failedContactIndex === queue.index) {
+    const failedContact = queue.contacts[queue.index];
+    delete queue.failedContactIndex;
+    delete queue.failureReason;
+    await chrome.storage.local.set({ [QUEUE_KEY]: queue });
+    await addLog('INFO', 'Kontak gagal sebelumnya dilewati sesuai pengaturan: ' + (failedContact ? failedContact.name || failedContact.phone : 'kontak') + '.');
+    await advance(queue, 'Kontak gagal sebelumnya dilewati.');
+    return { ok: true };
+  }
   await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Melanjutkan antrean… ' + intervalDescription(queue) + '.' });
   await addLog('INFO', 'Antrean dilanjutkan. ' + intervalDescription(queue) + '.');
   await chrome.alarms.clear(ALARM_NAME);
@@ -107,8 +117,7 @@ async function processNextMessage() {
   const contact = queue.contacts[queue.index];
   const phone = String(contact.phone || '').replace(/[^0-9]/g, '');
   if (phone.length < 8) {
-    await addLog('SKIP', 'Nomor tidak valid: ' + (contact.name || 'kontak') + ' (' + phone + ').');
-    await advance(queue, 'Nomor tidak valid untuk ' + (contact.name || 'kontak') + '; dilewati.');
+    await handleFailure(queue, contact, 'Nomor WhatsApp tidak valid: ' + phone + '.');
     return;
   }
 
@@ -186,17 +195,25 @@ async function processNextMessage() {
       await addLog('SENT', 'Pengiriman diproses untuk ' + (contact.name || phone) + ' (' + phone + ').');
       await advance(queue, 'Perintah kirim dijalankan untuk ' + (contact.name || phone) + ' (' + (queue.index + 1) + '/' + queue.contacts.length + ').');
     } else {
-      await pauseOnFailure(queue, contact, result?.reason || 'WhatsApp tidak siap.');
+      await handleFailure(queue, contact, result?.reason || 'WhatsApp tidak siap.');
     }
   } catch (error) {
-    await pauseOnFailure(queue, contact, error.message);
+    await handleFailure(queue, contact, error.message);
   }
 }
 
-async function pauseOnFailure(queue, contact, reason) {
-  queue.running = false;
+async function handleFailure(queue, contact, reason) {
   await chrome.alarms.clear(ALARM_NAME);
   await addLog('ERROR', 'Gagal memproses ' + (contact.name || contact.phone) + ': ' + reason);
+  if (queue.errorAction === 'skip') {
+    delete queue.failedContactIndex;
+    delete queue.failureReason;
+    await advance(queue, 'Kontak ' + (contact.name || contact.phone) + ' gagal dan dilewati.');
+    return;
+  }
+  queue.running = false;
+  queue.failedContactIndex = queue.index;
+  queue.failureReason = reason;
   await chrome.storage.local.set({
     [QUEUE_KEY]: queue,
     [STATUS_KEY]: 'Antrean dijeda pada ' + (contact.name || contact.phone) + ': ' + reason + ' Perbaiki masalahnya lalu klik Lanjutkan Antrean.'
