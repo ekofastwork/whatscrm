@@ -14,7 +14,7 @@
     "https://web.whatsapp.com/*"
   ],
   "action": {
-    "default_popup": "login.html"
+    "default_popup": "popup.html"
   },
   "icons": {
     "48": "icon48.png",
