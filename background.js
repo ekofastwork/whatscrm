@@ -169,7 +169,7 @@ async function processNextMessage() {
 
           if (composer && expected && currentText.includes(expected) && sendButton && !sendButton.disabled) {
             sendButton.click();
-            return { sent: true, reason: 'Tombol kirim diklik.' };
+            return { sent: true, reason: 'Perintah pengiriman dijalankan.' };
           }
           await new Promise(resolve => setTimeout(resolve, 700));
         }
@@ -183,7 +183,7 @@ async function processNextMessage() {
 
     const result = results?.[0]?.result;
     if (result?.sent) {
-      await addLog('SENT', 'Tombol Kirim diklik untuk ' + (contact.name || phone) + ' (' + phone + ').');
+      await addLog('SENT', 'Pengiriman diproses untuk ' + (contact.name || phone) + ' (' + phone + ').');
       await advance(queue, 'Perintah kirim dijalankan untuk ' + (contact.name || phone) + ' (' + (queue.index + 1) + '/' + queue.contacts.length + ').');
     } else {
       await pauseOnFailure(queue, contact, result?.reason || 'WhatsApp tidak siap.');
