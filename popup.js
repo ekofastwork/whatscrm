@@ -5,6 +5,39 @@ document.addEventListener('DOMContentLoaded', async () => {
   const intervalInput = document.getElementById('interval');
   const startButton = document.getElementById('startButton');
   const statusDiv = document.getElementById('status');
+  const logList = document.getElementById('logList');
+  const clearLogsButton = document.getElementById('clearLogs');
+
+  function renderLogs(logs = []) {
+    if (!logList) return;
+    logList.replaceChildren();
+    if (!logs.length) {
+      const empty = document.createElement('div');
+      empty.textContent = 'Belum ada aktivitas.';
+      logList.appendChild(empty);
+      return;
+    }
+    logs.slice(0, 100).forEach(log => {
+      const item = document.createElement('div');
+      item.className = 'log-item ' + String(log.type || '').toLowerCase();
+      const time = document.createElement('small');
+      time.textContent = log.time ? new Date(log.time).toLocaleString() : '';
+      const message = document.createElement('div');
+      message.textContent = '[' + (log.type || 'INFO') + '] ' + (log.message || '');
+      item.append(time, message);
+      logList.appendChild(item);
+    });
+  }
+
+  async function loadLogs() {
+    const data = await chrome.storage.local.get('whatscrmLogs');
+    renderLogs(data.whatscrmLogs || []);
+  }
+
+  clearLogsButton?.addEventListener('click', async () => {
+    await chrome.storage.local.set({ whatscrmLogs: [] });
+    await loadLogs();
+  });
 
   function showStatus(message, type = '') {
     statusDiv.textContent = message;
@@ -147,4 +180,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   renderStatus('Ready');
+  loadLogs();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.whatscrmLogs) renderLogs(changes.whatscrmLogs.newValue || []);
+  });
 });
