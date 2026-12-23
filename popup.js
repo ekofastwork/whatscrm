@@ -153,10 +153,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (chrome.runtime.lastError || !response?.ok) return;
       const queue = response.queue;
       startButton.textContent = queue?.running
-        ? 'Stop Sending'
-        : queue && queue.index < queue.contacts.length
-          ? 'Lanjutkan Antrean'
-          : 'Start Sending';
+        ? 'Jeda Antrean'
+        : queue?.scheduled
+          ? 'Batalkan Jadwal'
+          : queue && queue.index < queue.contacts.length
+            ? 'Lanjutkan Antrean'
+            : 'Mulai Pengiriman';
     });
   }
 
@@ -347,7 +349,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const current = await chrome.runtime.sendMessage({ type: 'GET_STATUS' });
     if (current?.queue?.running) {
       await chrome.runtime.sendMessage({ type: 'STOP_QUEUE' });
-      renderStatus('Sending stopped.');
+      renderStatus('Antrean dijeda. Klik Lanjutkan Antrean untuk meneruskan.');
+      return;
+    }
+    if (current?.queue?.scheduled) {
+      await chrome.runtime.sendMessage({ type: 'STOP_QUEUE' });
+      renderStatus('Jadwal pengiriman dibatalkan.');
       return;
     }
 
