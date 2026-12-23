@@ -98,9 +98,22 @@ async function processNextMessage() {
     return;
   }
 
-  const message = queue.template
-    .replaceAll('[Name]', String(contact.name || ''))
-    .replaceAll('[Company]', String(contact.company || ''));
+  const values = {
+    salutation: String(contact.salutation || ''),
+    name: String(contact.name || ''),
+    wa: phone,
+    company: String(contact.company || ''),
+    notes: String(contact.notes || '')
+  };
+  let message = queue.template;
+  for (const [key, value] of Object.entries(values)) {
+    const title = key.charAt(0).toUpperCase() + key.slice(1);
+    message = message
+      .replaceAll('[' + title + ']', value)
+      .replaceAll('[' + key.toUpperCase() + ']', value)
+      .replaceAll('{{' + key + '}}', value);
+  }
+  message = message.replaceAll('[Name]', values.name).replaceAll('[Company]', values.company);
 
   try {
     const url = 'https://web.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(message);
