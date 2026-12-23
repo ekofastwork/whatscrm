@@ -39,6 +39,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadLogs();
   });
 
+  const exportLogsButton = document.getElementById('exportLogs');
+  exportLogsButton?.addEventListener('click', async () => {
+    const data = await chrome.storage.local.get('whatscrmLogs');
+    const logs = Array.isArray(data.whatscrmLogs) ? data.whatscrmLogs : [];
+    if (!logs.length) {
+      showStatus('Belum ada log untuk diekspor.', 'error');
+      return;
+    }
+
+    const csvCell = value => {
+      let text = String(value ?? '');
+      if (/^[=+@-]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+    const rows = [
+      ['Waktu', 'Tipe', 'Pesan'],
+      ...logs.slice().reverse().map(log => [
+        log.time ? new Date(log.time).toLocaleString() : '',
+        log.type || 'INFO',
+        log.message || ''
+      ])
+    ];
+    const csv = '\\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\\r\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'whatscrm-log-' + new Date().toISOString().replace(/[:.]/g, '-') + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStatus(logs.length + ' log berhasil diekspor ke CSV.', 'success');
+  });
+
   function showStatus(message, type = '') {
     statusDiv.textContent = message;
     statusDiv.className = type;
