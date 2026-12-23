@@ -9,7 +9,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === 'RESUME_QUEUE') {
-    resumeQueue().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    resumeQueue(message.interval).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
   if (message?.type === 'STOP_QUEUE') {
@@ -37,20 +37,24 @@ async function startQueue(message) {
 
   const queue = { contacts, template, interval, index: 0, tabId: null, running: true };
   await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Starting…' });
-  await addLog('INFO', 'Antrean dimulai: ' + contacts.length + ' kontak.');
+  await addLog('INFO', 'Antrean dimulai: ' + contacts.length + ' kontak. Interval: ' + interval + ' detik.');
   await chrome.alarms.clear(ALARM_NAME);
   await processNextMessage();
   return { ok: true };
 }
 
-async function resumeQueue() {
+async function resumeQueue(newInterval) {
   const data = await chrome.storage.local.get(QUEUE_KEY);
   const queue = data[QUEUE_KEY];
   if (!queue || queue.index >= queue.contacts.length) {
     throw new Error('Tidak ada antrean yang bisa dilanjutkan. Masukkan kontak lalu mulai lagi.');
   }
+  if (newInterval !== undefined && newInterval !== null && newInterval !== '') {
+    queue.interval = Math.max(30, Number(newInterval) || 30);
+  }
   queue.running = true;
-  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Melanjutkan antrean…' });
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Melanjutkan antrean… Interval: ' + queue.interval + ' detik.' });
+  await addLog('INFO', 'Antrean dilanjutkan. Interval antar pesan: ' + queue.interval + ' detik.');
   await chrome.alarms.clear(ALARM_NAME);
   await processNextMessage();
   return { ok: true };
@@ -184,7 +188,7 @@ async function advance(queue, status) {
     await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Antrean selesai.' });
     return;
   }
-  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status });
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Kontak berikutnya dijadwalkan dalam ' + queue.interval + ' detik.' });
   await chrome.alarms.create(ALARM_NAME, { delayInMinutes: queue.interval / 60 });
 }
 
