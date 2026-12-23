@@ -221,6 +221,24 @@
     .support-button:hover { background: #ddf3e6; }
     .support-button:active { transform: translateY(1px); }
     .support-button svg { width: 17px; height: 17px; fill: currentColor; }
+    .footer-links {
+      display: flex;
+      gap: 9px;
+      margin-top: 12px;
+    }
+    .footer-links .support-button {
+      flex: 1;
+      min-width: 0;
+      margin-top: 0;
+      padding: 0 8px;
+      font-size: 11px;
+    }
+    .custom-button {
+      border-color: #d5e6dc;
+      color: #365b46;
+      background: #fff;
+    }
+    .custom-button:hover { background: #f0f7f2; }
     .footer { padding: 10px 0 2px; color: #9aa69e; text-align: center; font-size: 9px; letter-spacing: .15px; }
   </style>
 </head>
@@ -286,10 +304,15 @@
     <div id="logList">Belum ada aktivitas.</div>
   </section>
 
-  <a class="support-button" href="https://wa.me/6281228080210" target="_blank" rel="noopener noreferrer">
+  <div class="footer-links">
+    <a class="support-button" href="https://wa.me/6281228080210" target="_blank" rel="noopener noreferrer">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l5.9-1.5A11.8 11.8 0 0 0 20.5 3.5ZM12 21a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.5.9.9-3.4-.2-.4A9.8 9.8 0 1 1 12 21Zm5.4-7.3c-.3-.2-1.7-.8-2-.9-.3-.1-.5-.2-.7.2-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.6l.5-.6.2-.5c.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>
-    Contact Support
-  </a>
+      Contact Support
+    </a>
+    <a class="support-button custom-button" href="https://wa.me/6281228080210?text=Halo%2C%20saya%20ingin%20request%20custom%20aplikasi%20WA%20BLAST." target="_blank" rel="noopener noreferrer">
+      Request Custom
+    </a>
+  </div>
   <footer class="footer">WA BLAST · WORKSPACE</footer>
   <script src="popup.js"></script>
 </body>
