@@ -136,13 +136,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hasPausedQueue = current?.queue && current.queue.index < current.queue.contacts.length;
     if (hasPausedQueue) {
       startButton.disabled = true;
-      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE' }, response => {
+      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE', interval: intervalInput.value }, response => {
         startButton.disabled = false;
         if (chrome.runtime.lastError || !response?.ok) {
           showStatus(response?.error || chrome.runtime.lastError?.message || 'Tidak bisa melanjutkan antrean.', 'error');
           return;
         }
-        renderStatus('Melanjutkan antrean dari kontak yang tertunda…');
+        renderStatus('Melanjutkan antrean. Interval baru: ' + Math.max(30, Number(intervalInput.value) || 30) + ' detik.');
       });
       return;
     }
