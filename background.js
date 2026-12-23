@@ -201,16 +201,58 @@ async function processNextMessage() {
           if (composer && expected && currentText.includes(expected) && sendButton && !sendButton.disabled) {
             if (imageAttachment?.dataUrl) {
               try {
+                // Force the normal "Photos & videos" attachment flow. Reusing the first
+                // image input can select WhatsApp's sticker editor input instead.
+                const attachCandidates = Array.from(document.querySelectorAll(
+                  'footer button, footer [role="button"], footer [data-testid], footer [data-icon]'
+                ));
+                const attach = attachCandidates.find(node => {
+                  const label = [
+                    node.getAttribute('aria-label'), node.getAttribute('title'),
+                    node.getAttribute('data-testid'), node.getAttribute('data-icon')
+                  ].filter(Boolean).join(' ').toLowerCase();
+                  return /attach|lampir|plus/.test(label) && visible(node);
+                });
+                if (attach) (attach.matches('button,[role="button"]') ? attach : attach.closest('button,[role="button"]'))?.click();
+                else {
+                  const plus = document.querySelector('footer [data-icon="plus"]');
+                  (plus?.closest('button,[role="button"]') || plus)?.click();
+                }
+                await new Promise(resolve => setTimeout(resolve, 500));
+
+                const photoMenuItem = Array.from(document.querySelectorAll(
+                  '[role="menuitem"], [role="button"], button, [data-testid]'
+                )).find(node => {
+                  const text = normalize([
+                    node.innerText, node.textContent, node.getAttribute('aria-label'),
+                    node.getAttribute('title'), node.getAttribute('data-testid')
+                  ].filter(Boolean).join(' ')).toLowerCase();
+                  return visible(node) &&
+                    /(photos?\s*(and|&)\s*videos?|foto\s*(dan|&)\s*video)/i.test(text) &&
+                    !/sticker|stiker/.test(text);
+                });
+                if (photoMenuItem) {
+                  (photoMenuItem.matches('button,[role="button"]') ? photoMenuItem : photoMenuItem.closest('button,[role="button"]') || photoMenuItem).click();
+                  await new Promise(resolve => setTimeout(resolve, 500));
+                }
+
                 const imageInputs = () => Array.from(document.querySelectorAll('input[type="file"]'))
-                  .filter(input => /image|\*/i.test(input.accept || '') || !input.accept);
+                  .filter(input => {
+                    const accept = (input.getAttribute('accept') || '').toLowerCase();
+                    const marker = [
+                      input.getAttribute('data-testid'), input.getAttribute('name'),
+                      input.getAttribute('aria-label'), input.getAttribute('title')
+                    ].filter(Boolean).join(' ').toLowerCase();
+                    return accept.includes('image/') && !/sticker|stiker/.test(marker);
+                  });
                 let imageInput = imageInputs()[0];
                 if (!imageInput) {
-                  const attach = document.querySelector('footer button[aria-label*="Attach"], footer button[aria-label*="Lampir"], footer button[title*="Attach"], footer button[title*="Lampir"], footer [data-testid="attach-menu-plus"], footer [data-icon="plus"]');
-                  (attach?.closest('button,[role="button"]') || attach)?.click();
-                  await new Promise(resolve => setTimeout(resolve, 500));
-                  imageInput = imageInputs()[0];
+                  // Some WhatsApp builds do not expose the menu label; only accept a
+                  // dedicated image/* input, never a generic or sticker-specific input.
+                  imageInput = Array.from(document.querySelectorAll('input[type="file"]'))
+                    .find(input => (input.getAttribute('accept') || '').toLowerCase() === 'image/*') || null;
                 }
-                if (!imageInput) return { sent: false, reason: 'Kolom lampiran gambar WhatsApp tidak ditemukan.' };
+                if (!imageInput) return { sent: false, reason: 'Input Foto & Video WhatsApp tidak ditemukan. Lampiran tidak dipilih agar tidak masuk ke editor stiker.' };
 
                 const previousBlobImages = new Set(Array.from(document.images).map(img => img.src));
                 const blob = await (await fetch(imageAttachment.dataUrl)).blob();
