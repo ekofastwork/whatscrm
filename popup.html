@@ -1,63 +1,86 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WhatsApp Bulk Messenger</title>
   <style>
-    body { width: 350px; padding: 15px; font-family: Arial, sans-serif; }
-    .form-group { margin-bottom: 15px; }
-    label { display: block; margin-bottom: 5px; font-weight: bold; }
-    input, textarea { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-    button { background-color: #25D366; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; width: 100%; }
-    button:hover { background-color: #128C7E; }
-    #status { margin-top: 10px; padding: 10px; border-radius: 4px; overflow-wrap: anywhere; }
-    .success { background-color: #d4edda; color: #155724; }
-    .error { background-color: #f8d7da; color: #721c24; }
-    .variables-info { font-size: 12px; color: #666; margin-top: 5px; }
-    .fetch-button { background-color: #4CAF50; margin-bottom: 15px; }
-    .fetch-button:hover { background-color: #45a049; }
+    * { box-sizing: border-box; }
+    body { width: 380px; padding: 16px; margin: 0; font-family: Arial, sans-serif; color: #202124; background: #f7f9fa; }
+    h2 { margin: 0 0 16px; font-size: 19px; }
+    .panel { background: #fff; border: 1px solid #e2e6e9; border-radius: 9px; padding: 13px; margin-bottom: 13px; }
+    .form-group { margin-bottom: 0; }
+    label { display: block; margin: 0 0 7px; font-size: 13px; font-weight: 700; }
+    input, textarea, select { width: 100%; padding: 9px 10px; margin: 0; border: 1px solid #cbd2d8; border-radius: 6px; background: #fff; color: #202124; font: inherit; font-size: 13px; }
+    textarea { resize: vertical; line-height: 1.45; }
+    .help { margin: 0 0 8px; color: #667085; font-size: 11px; line-height: 1.5; }
+    .help code { color: #344054; background: #f0f2f4; padding: 1px 4px; border-radius: 3px; }
+    button { width: 100%; padding: 10px 12px; border: 0; border-radius: 6px; background: #25D366; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+    button:hover { filter: brightness(.95); }
+    .fetch-button { margin-bottom: 12px; background: #1677c8; }
+    .interval-row { display: flex; gap: 8px; margin-top: 7px; }
+    .interval-row > div { flex: 1; min-width: 0; }
+    .interval-row label { font-size: 11px; font-weight: 600; color: #475467; }
+    #startButton { padding: 12px; font-size: 14px; }
+    #status { margin: 10px 0 13px; padding: 9px; border-radius: 6px; font-size: 12px; overflow-wrap: anywhere; }
+    #status:empty { display: none; }
+    .success { background: #d4edda; color: #155724; }
+    .error { background: #f8d7da; color: #721c24; }
+    .log-actions { display: flex; gap: 8px; margin-bottom: 9px; }
+    .log-actions button { flex: 1; }
+    #exportLogs { background: #1677c8; }
+    #clearLogs { background: #777; }
+    #logList { max-height: 180px; overflow-y: auto; border: 1px solid #e2e6e9; border-radius: 6px; padding: 9px; font-size: 11px; line-height: 1.5; background: #fafafa; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
   <h2>WhatsApp Bulk Messenger</h2>
-  <div class="form-group">
+
+  <section class="panel form-group">
+    <label for="contactData">1. Kontak penerima</label>
     <button id="importContacts" class="fetch-button" type="button">Import Kontak CSV</button>
     <input id="contactFile" type="file" accept=".csv,text/csv" style="display:none;">
-    <label for="contactData">Contact Information:</label>
-    <div class="variables-info">Format: Sapaan,Nama,WA,Perusahaan,Catatan. Satu kontak per baris atau import file CSV.</div>
-    <textarea id="contactData" rows="7" placeholder="Bapak,Budi,6281234567890,ABC Company,Minat produk A&#10;Ibu,Siti,6289876543210,XYZ Store,Hubungi minggu depan"></textarea>
-  </div>
-  <div class="form-group">
-    <label for="message">Message Template:</label>
-    <div class="variables-info">Variabel pesan: [Sapaan], [Nama], [WA] (juga mendukung {{sapaan}}, {{nama}}, {{wa}})</div>
-    <textarea id="message" rows="4" placeholder="Halo [Sapaan] [Nama], kami ingin memperkenalkan layanan kami untuk [Perusahaan]. [Catatan]"></textarea>
-  </div>
-  <div class="form-group">
-    <label for="intervalMode">Pengaturan interval pengiriman:</label>
-    <select id="intervalMode" style="width:100%;padding:8px;margin-bottom:10px;">
-      <option value="fixed">Interval tetap — setiap X detik</option>
-      <option value="random" selected>Interval acak — antara X sampai Y detik</option>
+    <p class="help">Urutan kolom: <b>Sapaan, Nama, WA, Perusahaan, Catatan</b>. Satu kontak per baris. Nomor WA gunakan kode negara, contoh <code>6281234567890</code>.</p>
+    <textarea id="contactData" rows="6" placeholder="Bapak,Budi,6281234567890,ABC Company,Minat produk A&#10;Ibu,Siti,6289876543210,XYZ Store,Hubungi minggu depan"></textarea>
+  </section>
+
+  <section class="panel form-group">
+    <label for="message">2. Template pesan</label>
+    <p class="help">Variabel yang tersedia: <code>[Sapaan]</code>, <code>[Nama]</code>, <code>[WA]</code> atau <code>{{sapaan}}</code>, <code>{{nama}}</code>, <code>{{wa}}</code>.</p>
+    <textarea id="message" rows="5" placeholder="Halo [Sapaan] [Nama], apa kabar? Kami ingin menghubungi Anda."></textarea>
+  </section>
+
+  <section class="panel form-group">
+    <label for="intervalMode">3. Jeda pengiriman</label>
+    <select id="intervalMode">
+      <option value="fixed">Tetap — setiap X detik</option>
+      <option value="random" selected>Acak — antara X sampai Y detik</option>
     </select>
-    <div id="fixedIntervalGroup" style="display:none;">
-      <label for="fixedInterval">Kirim setiap (detik):</label>
+    <div id="fixedIntervalGroup" style="display:none;margin-top:10px;">
+      <label for="fixedInterval">Kirim setiap (detik)</label>
       <input type="number" id="fixedInterval" min="1" value="30">
     </div>
-    <div id="randomIntervalGroup">
-      <label>Rentang interval acak (detik):</label>
-      <div style="display:flex;gap:8px;">
-        <input type="number" id="minInterval" min="1" value="5" placeholder="Dari">
-        <input type="number" id="maxInterval" min="1" value="30" placeholder="Sampai">
+    <div id="randomIntervalGroup" style="margin-top:10px;">
+      <label>Rentang jeda acak</label>
+      <div class="interval-row">
+        <div><label for="minInterval">Minimum (detik)</label><input type="number" id="minInterval" min="1" value="5"></div>
+        <div><label for="maxInterval">Maksimum (detik)</label><input type="number" id="maxInterval" min="1" value="30"></div>
       </div>
-      <div class="variables-info">Contoh: 5 sampai 30 detik berarti jeda dipilih secara acak dalam rentang tersebut.</div>
+      <p class="help" style="margin:8px 0 0;">Contoh: 5–30 detik. Jeda dipilih secara acak untuk setiap kontak.</p>
     </div>
-  </div>
-  <button id="startButton">Start Sending</button>
+  </section>
+
+  <button id="startButton">Mulai Pengiriman</button>
   <div id="status"></div>
-  <div class="form-group">
-    <label>Laporan Aktivitas</label>
-    <button id="exportLogs" type="button" style="background:#1677c8;margin-bottom:8px;">Export Log (CSV)</button>
-    <button id="clearLogs" type="button" style="background:#777;margin-bottom:8px;">Hapus Log</button>
-    <div id="logList" style="max-height:180px;overflow-y:auto;border:1px solid #ddd;border-radius:4px;padding:8px;font-size:12px;">Belum ada aktivitas.</div>
-  </div>
+
+  <section class="panel form-group">
+    <label>Laporan aktivitas</label>
+    <div class="log-actions">
+      <button id="exportLogs" type="button">Export Log (CSV)</button>
+      <button id="clearLogs" type="button">Hapus Log</button>
+    </div>
+    <div id="logList">Belum ada aktivitas.</div>
+  </section>
   <script src="popup.js"></script>
 </body>
 </html>
