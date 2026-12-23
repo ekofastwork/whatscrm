@@ -7,6 +7,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     startQueue(message).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
+  if (message?.type === 'RESUME_QUEUE') {
+    resumeQueue().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
   if (message?.type === 'STOP_QUEUE') {
     stopQueue().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -32,6 +36,19 @@ async function startQueue(message) {
 
   const queue = { contacts, template, interval, index: 0, tabId: null, running: true };
   await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Starting…' });
+  await chrome.alarms.clear(ALARM_NAME);
+  await processNextMessage();
+  return { ok: true };
+}
+
+async function resumeQueue() {
+  const data = await chrome.storage.local.get(QUEUE_KEY);
+  const queue = data[QUEUE_KEY];
+  if (!queue || queue.index >= queue.contacts.length) {
+    throw new Error('Tidak ada antrean yang bisa dilanjutkan. Masukkan kontak lalu mulai lagi.');
+  }
+  queue.running = true;
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Melanjutkan antrean…' });
   await chrome.alarms.clear(ALARM_NAME);
   await processNextMessage();
   return { ok: true };
@@ -64,7 +81,7 @@ async function processNextMessage() {
   const contact = queue.contacts[queue.index];
   const phone = String(contact.phone || '').replace(/[^0-9]/g, '');
   if (phone.length < 8) {
-    await advance(queue, `Skipped invalid phone for ${contact.name || 'contact'}.`);
+    await advance(queue, 'Nomor tidak valid untuk ' + (contact.name || 'kontak') + '; dilewati.');
     return;
   }
 
@@ -73,7 +90,7 @@ async function processNextMessage() {
     .replaceAll('[Company]', String(contact.company || ''));
 
   try {
-    const url = `https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
+    const url = 'https://web.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(message);
     let tab;
     if (queue.tabId) {
       try { tab = await chrome.tabs.get(queue.tabId); } catch (_) { tab = null; }
@@ -89,38 +106,68 @@ async function processNextMessage() {
     await waitForTab(tab.id);
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: async () => {
-        const deadline = Date.now() + 45000;
+      args: [message],
+      func: async expectedMessage => {
+        const normalize = value => String(value || '').replace(/\s+/g, ' ').trim();
+        const expected = normalize(expectedMessage);
+        const deadline = Date.now() + 60000;
+
         while (Date.now() < deadline) {
-          const invalid = document.querySelector('[data-testid="invalid-number"], [data-testid="alert-phone-number"]');
-          if (invalid) return { sent: false, reason: 'This number is not available on WhatsApp.' };
-          const send = document.querySelector('button[aria-label="Send"], button[data-testid="compose-btn-send"]');
-          if (send && !send.disabled) {
-            send.click();
-            return { sent: true };
+          const bodyText = document.body?.innerText || '';
+          if (/phone number shared via url is invalid|invalid phone number|nomor telepon.*tidak valid/i.test(bodyText)) {
+            return { sent: false, reason: 'Nomor tidak terdaftar atau tidak valid di WhatsApp.' };
           }
-          await new Promise(resolve => setTimeout(resolve, 500));
+
+          const composer = document.querySelector(
+            'footer [contenteditable="true"][role="textbox"], footer [contenteditable="true"][data-tab], [data-testid="conversation-compose-box-input"]'
+          );
+          const currentText = normalize(composer?.innerText || composer?.textContent || '');
+          const sendIcon = document.querySelector(
+            'footer button[aria-label="Send"], footer button[data-testid="compose-btn-send"], footer [role="button"][aria-label="Send"], footer span[data-icon="send"]'
+          );
+          const sendButton = sendIcon?.matches('button,[role="button"]')
+            ? sendIcon
+            : sendIcon?.closest('button,[role="button"]');
+
+          if (composer && expected && currentText.includes(expected) && sendButton && !sendButton.disabled) {
+            sendButton.click();
+            return { sent: true, reason: 'Tombol kirim diklik.' };
+          }
+          await new Promise(resolve => setTimeout(resolve, 700));
         }
-        return { sent: false, reason: 'WhatsApp chat or Send button did not become ready.' };
+
+        return {
+          sent: false,
+          reason: 'Pesan belum muncul di kotak chat atau tombol Kirim tidak ditemukan. Pastikan WhatsApp Web sudah login dan chat terbuka.'
+        };
       }
     });
 
     const result = results?.[0]?.result;
     if (result?.sent) {
-      await advance(queue, `Sent to ${contact.name || phone} (${queue.index + 1}/${queue.contacts.length}).`);
+      await advance(queue, 'Perintah kirim dijalankan untuk ' + (contact.name || phone) + ' (' + (queue.index + 1) + '/' + queue.contacts.length + ').');
     } else {
-      await advance(queue, `Skipped ${contact.name || phone}: ${result?.reason || 'Could not send.'}`);
+      await pauseOnFailure(queue, contact, result?.reason || 'WhatsApp tidak siap.');
     }
   } catch (error) {
-    await advance(queue, `Error for ${contact.name || phone}: ${error.message}`);
+    await pauseOnFailure(queue, contact, error.message);
   }
+}
+
+async function pauseOnFailure(queue, contact, reason) {
+  queue.running = false;
+  await chrome.alarms.clear(ALARM_NAME);
+  await chrome.storage.local.set({
+    [QUEUE_KEY]: queue,
+    [STATUS_KEY]: 'Antrean dijeda pada ' + (contact.name || contact.phone) + ': ' + reason + ' Perbaiki masalahnya lalu klik Lanjutkan Antrean.'
+  });
 }
 
 async function advance(queue, status) {
   queue.index += 1;
   if (queue.index >= queue.contacts.length) {
     queue.running = false;
-    await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Queue completed.' });
+    await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Antrean selesai.' });
     return;
   }
   await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status });
@@ -130,7 +177,7 @@ async function advance(queue, status) {
 function waitForTab(tabId) {
   return new Promise((resolve, reject) => {
     let finished = false;
-    const timeout = setTimeout(() => finish(new Error('Timed out waiting for WhatsApp Web.')), 60000);
+    const timeout = setTimeout(() => finish(new Error('Timeout menunggu WhatsApp Web selesai dimuat.')), 90000);
     function finish(error) {
       if (finished) return;
       finished = true;
