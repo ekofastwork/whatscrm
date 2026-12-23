@@ -116,7 +116,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function parseContacts(text) {
-    const lines = text.replace(/^\\uFEFF/, '').split(/\\r?\\n/).filter(line => line.trim());
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim());
     if (!lines.length) throw new Error('File CSV kosong.');
     const first = parseCsvLine(lines[0]).map(v => v.toLowerCase());
     const hasHeader = first.some(v => ['sapaan','nama','wa','perusahaan','catatan'].includes(v));
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       contacts.push({
         salutation: c[0] || '',
         name: c[1] || '',
-        phone: String(c[2] || '').replace(/[\\s()-]/g, ''),
+        phone: String(c[2] || '').replace(/[\s()-]/g, ''),
         company: c[3] || '',
         notes: c.slice(4).join(',')
       });
@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function escapeCsv(value) {
     const text = String(value ?? '');
-    return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
   }
 
   importButton?.addEventListener('click', () => contactFile?.click());
@@ -159,7 +159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Untuk saat ini pilih file CSV. Dukungan Excel .xlsx/.xls belum ditambahkan.');
       const text = await file.text();
       const contacts = parseContacts(text);
-      contactData.value = contacts.map(c => [c.salutation,c.name,c.phone,c.company,c.notes].map(escapeCsv).join(',')).join('\\n');
+      contactData.value = contacts.map(c => [c.salutation,c.name,c.phone,c.company,c.notes].map(escapeCsv).join(',')).join('\n');
       showStatus(contacts.length + ' kontak berhasil diimpor.', 'success');
     } catch (error) {
       showStatus('Import gagal: ' + error.message, 'error');
