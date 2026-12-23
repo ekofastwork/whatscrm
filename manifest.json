@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "WhatsApp Bulk Messenger",
-  "version": "1.0",
-  "description": "Send WhatsApp messages with custom intervals",
+  "version": "1.1.0",
+  "description": "WhatsCRM contact manager and WhatsApp Web messaging extension",
   "permissions": [
-    "activeTab",
-    "scripting",
     "tabs",
-    "storage"
+    "scripting",
+    "storage",
+    "alarms"
   ],
   "host_permissions": [
     "https://whatscrm-1ng2.ethiodeploy.app/*",
@@ -19,5 +19,8 @@
   "icons": {
     "48": "icon48.png",
     "128": "icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
   }
 }
