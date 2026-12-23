@@ -259,9 +259,9 @@
 
   <section class="panel form-group">
     <div class="section-heading"><span class="step">01</span><h2>Kontak penerima</h2><span class="section-note">Daftar target</span></div>
-    <button id="importContacts" class="import-button" type="button"><span aria-hidden="true">⇧</span> Import kontak dari CSV</button>
-    <input id="contactFile" type="file" accept=".csv,text/csv" style="display:none;">
-    <p class="help">Format kolom: <b>Sapaan, Nama, WA</b>. Satu kontak per baris. Gunakan kode negara, contoh <code>6281234567890</code>.</p>
+    <button id="importContacts" class="import-button" type="button"><span aria-hidden="true">⇧</span> Import kontak CSV / Excel</button>
+    <input id="contactFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
+    <p class="help">Format kolom: <b>Sapaan, Nama, WA</b>. Mendukung file CSV dan Excel (.xlsx). Gunakan kode negara, contoh <code>6281234567890</code>.</p>
     <textarea id="contactData" rows="5" placeholder="Bapak,Budi,6281234567890&#10;Ibu,Siti,6289876543210"></textarea>
   </section>
 
@@ -292,11 +292,21 @@
     </div>
   </section>
 
+  <section class="panel form-group">
+    <div class="section-heading"><span class="step">04</span><h2>Jika terjadi kesalahan</h2><span class="section-note">Tindakan antrean</span></div>
+    <label for="errorAction">Tindakan otomatis</label>
+    <select id="errorAction">
+      <option value="pause" selected>Jeda antrean — tunggu tindakan saya</option>
+      <option value="skip">Lewati kontak gagal — lanjut berikutnya</option>
+    </select>
+    <p class="interval-tip">Kesalahan tetap dicatat di laporan aktivitas pada kedua pilihan.</p>
+  </section>
+
   <button id="startButton" class="primary-action"><span aria-hidden="true">➤</span> Kirim</button>
   <div id="status" role="status" aria-live="polite"></div>
 
   <section class="panel log-panel form-group">
-    <div class="section-heading"><span class="step">04</span><h2>Laporan aktivitas</h2><span class="section-note">Riwayat proses</span></div>
+    <div class="section-heading"><span class="step">05</span><h2>Laporan aktivitas</h2><span class="section-note">Riwayat proses</span></div>
     <div class="log-actions">
       <button id="exportLogs" type="button">Export Log CSV</button>
       <button id="clearLogs" type="button">Hapus Log</button>
