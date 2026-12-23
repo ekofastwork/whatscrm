@@ -15,7 +15,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     showStatus(status || 'Ready');
     chrome.runtime.sendMessage({ type: 'GET_STATUS' }, response => {
       if (chrome.runtime.lastError || !response?.ok) return;
-      startButton.textContent = response.queue?.running ? 'Stop Sending' : 'Start Sending';
+      const queue = response.queue;
+      startButton.textContent = queue?.running
+        ? 'Stop Sending'
+        : queue && queue.index < queue.contacts.length
+          ? 'Lanjutkan Antrean'
+          : 'Start Sending';
     });
   }
 
@@ -45,7 +50,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const lines = contactData.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const parsed = [];
     const invalid = [];
-
     lines.forEach((line, index) => {
       const columns = parseCsvLine(line);
       if (index === 0 && /^name$/i.test(columns[0] || '')) return;
@@ -59,13 +63,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         phone: columns.slice(2).join(',').replace(/[\s()-]/g, '')
       });
     });
-
-    if (invalid.length) {
-      throw new Error('Baris ' + invalid.join(', ') + ' tidak valid. Gunakan format Nama,Perusahaan,Nomor HP.');
-    }
-    if (!parsed.length) {
-      throw new Error('Masukkan minimal satu kontak dengan format Nama,Perusahaan,Nomor HP.');
-    }
+    if (invalid.length) throw new Error('Baris ' + invalid.join(', ') + ' tidak valid. Format: Nama,Perusahaan,Nomor HP.');
+    if (!parsed.length) throw new Error('Masukkan minimal satu kontak: Nama,Perusahaan,Nomor HP.');
     return parsed;
   }
 
@@ -76,9 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const response = await fetch('https://whatscrm-1ng2.ethiodeploy.app/api.php');
       if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
       const data = await response.json();
-      if (data.status !== 'success' || !Array.isArray(data.data)) {
-        throw new Error(data.message || 'Unexpected API response.');
-      }
+      if (data.status !== 'success' || !Array.isArray(data.data)) throw new Error(data.message || 'Unexpected API response.');
       const contacts = data.data.map(item => ({
         name: item.name || '',
         company: item.company ?? item.company_name ?? '',
@@ -89,7 +86,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ).join('\n');
       showStatus(contacts.length + ' contacts loaded. You can edit this list manually.', 'success');
     } catch (error) {
-      showStatus('Database fetch gagal: ' + error.message + '. Kontak tetap bisa dimasukkan manual di kolom Contact Information.', 'error');
+      showStatus('Database fetch gagal: ' + error.message + '. Kontak tetap bisa dimasukkan manual.', 'error');
     } finally {
       fetchButton.disabled = false;
     }
@@ -103,6 +100,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    const hasPausedQueue = current?.queue && current.queue.index < current.queue.contacts.length;
+    if (hasPausedQueue) {
+      startButton.disabled = true;
+      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE' }, response => {
+        startButton.disabled = false;
+        if (chrome.runtime.lastError || !response?.ok) {
+          showStatus(response?.error || chrome.runtime.lastError?.message || 'Tidak bisa melanjutkan antrean.', 'error');
+          return;
+        }
+        renderStatus('Melanjutkan antrean dari kontak yang tertunda…');
+      });
+      return;
+    }
+
     let contacts;
     try {
       contacts = readManualContacts();
@@ -110,7 +121,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       showStatus(error.message, 'error');
       return;
     }
-
     if (!messageInput.value.trim()) {
       showStatus('Enter a message template first.', 'error');
       return;
