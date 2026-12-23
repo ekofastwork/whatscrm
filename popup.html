@@ -20,15 +20,16 @@
 <body>
   <h2>WhatsApp Bulk Messenger</h2>
   <div class="form-group">
-    <button id="fetchContacts" class="fetch-button">Fetch Contacts from Database</button>
+    <button id="importContacts" class="fetch-button" type="button">Import Kontak CSV</button>
+    <input id="contactFile" type="file" accept=".csv,text/csv" style="display:none;">
     <label for="contactData">Contact Information:</label>
-    <div class="variables-info">Satu kontak per baris. Format: Nama,Perusahaan,Nomor HP. Contoh: Budi,ABC Company,6281234567890</div>
-    <textarea id="contactData" rows="7" placeholder="Budi,ABC Company,6281234567890&#10;Siti,XYZ Store,6289876543210"></textarea>
+    <div class="variables-info">Format: Sapaan,Nama,WA,Perusahaan,Catatan. Satu kontak per baris atau import file CSV.</div>
+    <textarea id="contactData" rows="7" placeholder="Bapak,Budi,6281234567890,ABC Company,Minat produk A&#10;Ibu,Siti,6289876543210,XYZ Store,Hubungi minggu depan"></textarea>
   </div>
   <div class="form-group">
     <label for="message">Message Template:</label>
-    <div class="variables-info">Available variables: [Name], [Company]</div>
-    <textarea id="message" rows="4" placeholder="Halo [Name], kami ingin memperkenalkan layanan kami untuk [Company]."></textarea>
+    <div class="variables-info">Variabel: [Sapaan], [Nama], [WA], [Perusahaan], [Catatan] (juga mendukung {{sapaan}}, {{nama}}, {{wa}}, {{perusahaan}}, {{catatan}})</div>
+    <textarea id="message" rows="4" placeholder="Halo [Sapaan] [Nama], kami ingin memperkenalkan layanan kami untuk [Perusahaan]. [Catatan]"></textarea>
   </div>
   <div class="form-group">
     <label for="interval">Batas atas interval acak (detik):</label>
