@@ -201,38 +201,75 @@ async function processNextMessage() {
           if (composer && expected && currentText.includes(expected) && sendButton && !sendButton.disabled) {
             if (imageAttachment?.dataUrl) {
               try {
-                let imageInput = document.querySelector('input[type="file"][accept*="image"], input[type="file"][accept*="*"]');
+                const imageInputs = () => Array.from(document.querySelectorAll('input[type="file"]'))
+                  .filter(input => /image|\*/i.test(input.accept || '') || !input.accept);
+                let imageInput = imageInputs()[0];
                 if (!imageInput) {
                   const attach = document.querySelector('footer button[aria-label*="Attach"], footer button[aria-label*="Lampir"], footer button[title*="Attach"], footer button[title*="Lampir"], footer [data-testid="attach-menu-plus"], footer [data-icon="plus"]');
                   (attach?.closest('button,[role="button"]') || attach)?.click();
                   await new Promise(resolve => setTimeout(resolve, 500));
-                  imageInput = document.querySelector('input[type="file"][accept*="image"], input[type="file"][accept*="*"]');
+                  imageInput = imageInputs()[0];
                 }
                 if (!imageInput) return { sent: false, reason: 'Kolom lampiran gambar WhatsApp tidak ditemukan.' };
+
+                const previousBlobImages = new Set(Array.from(document.images).map(img => img.src));
                 const blob = await (await fetch(imageAttachment.dataUrl)).blob();
                 const file = new File([blob], imageAttachment.name || 'wa-blast-image', { type: imageAttachment.type || blob.type });
-                const transfer = new DataTransfer(); transfer.items.add(file);
-                imageInput.files = transfer.files;
+                const transfer = new DataTransfer();
+                transfer.items.add(file);
+                const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'files')?.set;
+                if (setter) setter.call(imageInput, transfer.files);
+                else imageInput.files = transfer.files;
                 imageInput.dispatchEvent(new Event('input', { bubbles: true }));
                 imageInput.dispatchEvent(new Event('change', { bubbles: true }));
-                await new Promise(resolve => setTimeout(resolve, 1500));
-                // Wait for WhatsApp's media preview to finish rendering.
-                await new Promise(resolve => setTimeout(resolve, 1200));
-                const caption = document.querySelector(
-                  '[data-testid*="media-caption"] [contenteditable="true"], [data-testid*="caption"] [contenteditable="true"], div[contenteditable="true"][aria-label*="caption" i], div[contenteditable="true"][data-tab]'
-                );
+
+                // Do not mistake the normal chat composer send button for the media-preview button.
+                // Wait until WhatsApp actually renders the selected image in its preview.
+                let previewImage = null;
+                const previewDeadline = Date.now() + 15000;
+                while (Date.now() < previewDeadline && !previewImage) {
+                  previewImage = Array.from(document.images).find(img => {
+                    const rect = img.getBoundingClientRect();
+                    return rect.width > 40 && rect.height > 40 &&
+                      (img.src.startsWith('blob:') || img.src.startsWith('data:')) &&
+                      !previousBlobImages.has(img.src) && img.complete;
+                  }) || null;
+                  if (!previewImage) await new Promise(resolve => setTimeout(resolve, 300));
+                }
+                if (!previewImage) {
+                  return { sent: false, reason: 'Gambar dipilih, tetapi pratinjau gambar WhatsApp tidak muncul. Lampiran belum dikirim.' };
+                }
+
+                const visible = node => {
+                  const rect = node.getBoundingClientRect();
+                  return rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== 'hidden';
+                };
+                const findPreviewRoot = () => {
+                  const dialog = previewImage.closest('[role="dialog"]');
+                  if (dialog) return dialog;
+                  const mediaRegion = previewImage.closest('[data-testid*="media"], [data-testid*="preview"]');
+                  if (mediaRegion) return mediaRegion;
+                  let node = previewImage.parentElement;
+                  for (let depth = 0; node && depth < 9; depth++, node = node.parentElement) {
+                    if (node.querySelector('button[aria-label*="Send"], button[aria-label*="Kirim"], [data-testid*="send"]')) return node;
+                  }
+                  return null;
+                };
+                const previewRoot = findPreviewRoot();
+                if (!previewRoot) {
+                  return { sent: false, reason: 'Pratinjau gambar muncul, tetapi area kontrol lampiran tidak ditemukan. Gambar belum dikirim.' };
+                }
+
+                const caption = Array.from(previewRoot.querySelectorAll('[contenteditable="true"]'))
+                  .find(node => visible(node) && !node.closest('footer'));
                 if (caption && expectedMessage) {
                   caption.focus();
                   document.execCommand('insertText', false, expectedMessage);
                   caption.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: expectedMessage }));
                 }
 
-                // WhatsApp changes the media-preview DOM between releases and locales.
-                // Find visible send controls by accessible label, test id, or send icon.
                 const findMediaSendButton = () => {
-                  const candidates = Array.from(document.querySelectorAll(
-                    'button, [role="button"], [data-testid*="send"], [data-icon="send"]'
-                  ));
+                  const candidates = Array.from(previewRoot.querySelectorAll('button, [role="button"], [data-testid*="send"], [data-icon="send"]'));
                   const matches = candidates.map(node => {
                     const label = [
                       node.getAttribute('aria-label'), node.getAttribute('title'),
@@ -242,9 +279,8 @@ async function processNextMessage() {
                       node.querySelector('svg[aria-label]')?.getAttribute('aria-label')
                     ].filter(Boolean).join(' ').toLowerCase();
                     const button = node.matches('button,[role="button"]') ? node : node.closest('button,[role="button"]');
-                    if (!button || button.disabled || !/send|kirim|send-button/.test(label)) return null;
-                    const rect = button.getBoundingClientRect();
-                    if (!rect.width || !rect.height || getComputedStyle(button).visibility === 'hidden') return null;
+                    if (!button || button.disabled || !visible(button) || !/send|kirim|send-button/.test(label)) return null;
+                    if (button.closest('footer') && !button.closest('[role="dialog"], [data-testid*="media"], [data-testid*="preview"]')) return null;
                     return button;
                   }).filter(Boolean);
                   return matches[matches.length - 1] || null;
@@ -254,17 +290,18 @@ async function processNextMessage() {
                 const sendDeadline = Date.now() + 12000;
                 while (Date.now() < sendDeadline && !mediaButton) {
                   mediaButton = findMediaSendButton();
-                  if (!mediaButton) await new Promise(resolve => setTimeout(resolve, 350));
+                  if (!mediaButton) await new Promise(resolve => setTimeout(resolve, 300));
                 }
-                if (mediaButton) {
-                  mediaButton.click();
-                  return { sent: true, reason: 'Perintah kirim lampiran gambar dijalankan.' };
+                if (!mediaButton) {
+                  const visibleLabels = Array.from(previewRoot.querySelectorAll('button,[role="button"]'))
+                    .filter(visible)
+                    .map(node => node.getAttribute('aria-label') || node.getAttribute('title') || node.getAttribute('data-testid') || '')
+                    .filter(Boolean).slice(-10);
+                  return { sent: false, reason: 'Pratinjau gambar terbuka tetapi tombol kirim lampiran tidak ditemukan. Kontrol: ' + (visibleLabels.join(', ') || 'tanpa label') + '. Gambar belum dikirim.' };
                 }
-                const visibleLabels = Array.from(document.querySelectorAll('button,[role="button"]'))
-                  .filter(node => { const rect = node.getBoundingClientRect(); return rect.width && rect.height; })
-                  .map(node => node.getAttribute('aria-label') || node.getAttribute('title') || node.getAttribute('data-testid') || '')
-                  .filter(Boolean).slice(-12);
-                return { sent: false, reason: 'Pratinjau gambar terbuka tetapi kontrol Kirim tidak dikenali. Kontrol terlihat: ' + (visibleLabels.join(', ') || 'tidak ada label tombol') };
+                mediaButton.click();
+                await new Promise(resolve => setTimeout(resolve, 900));
+                return { sent: true, reason: 'Perintah kirim lampiran gambar dijalankan dari pratinjau.' };
               } catch (attachmentError) { return { sent: false, reason: 'Gagal menyiapkan lampiran gambar: ' + attachmentError.message }; }
             }
             sendButton.click();
