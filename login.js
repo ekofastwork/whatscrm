@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         try {
-            const response = await fetch('http://localhost/3.0/auth.php', {
+            const response = await fetch('https://whatscrm-1ng2.ethiodeploy.app/auth.php', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
