@@ -100,20 +100,22 @@ async function processNextMessage() {
 
   const values = {
     sapaan: String(contact.salutation || ''),
-    name: String(contact.name || ''),
+    nama: String(contact.name || ''),
     wa: phone,
-    company: String(contact.company || ''),
-    notes: String(contact.notes || '')
+    perusahaan: String(contact.company || ''),
+    catatan: String(contact.notes || '')
   };
   let message = queue.template;
-  for (const [key, value] of Object.entries(values)) {
-    const title = key.charAt(0).toUpperCase() + key.slice(1);
-    message = message
-      .replaceAll('[' + title + ']', value)
-      .replaceAll('[' + key.toUpperCase() + ']', value)
-      .replaceAll('{{' + key + '}}', value);
+  const aliases = {
+    sapaan: ['[Sapaan]', '[SAPAAN]', '{{sapaan}}', '[Salutation]'],
+    nama: ['[Nama]', '[NAMA]', '{{nama}}', '[Name]'],
+    wa: ['[WA]', '[Wa]', '{{wa}}', '[Phone]'],
+    perusahaan: ['[Perusahaan]', '[PERUSAHAAN]', '{{perusahaan}}', '[Company]'],
+    catatan: ['[Catatan]', '[CATATAN]', '{{catatan}}', '[Notes]']
+  };
+  for (const [key, tokens] of Object.entries(aliases)) {
+    for (const token of tokens) message = message.replaceAll(token, values[key]);
   }
-  message = message.replaceAll('[Name]', values.name).replaceAll('[Company]', values.company);
 
   try {
     const url = 'https://web.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(message);
