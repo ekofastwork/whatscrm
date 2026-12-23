@@ -1,5 +1,6 @@
 const QUEUE_KEY = 'whatscrmQueue';
 const STATUS_KEY = 'whatscrmStatus';
+const LOG_KEY = 'whatscrmLogs';
 const ALARM_NAME = 'whatscrm-next-message';
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -36,6 +37,7 @@ async function startQueue(message) {
 
   const queue = { contacts, template, interval, index: 0, tabId: null, running: true };
   await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Starting…' });
+  await addLog('INFO', 'Antrean dimulai: ' + contacts.length + ' kontak.');
   await chrome.alarms.clear(ALARM_NAME);
   await processNextMessage();
   return { ok: true };
@@ -61,6 +63,7 @@ async function stopQueue() {
   if (queue) {
     queue.running = false;
     await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Sending stopped.' });
+    await addLog('INFO', 'Antrean dihentikan oleh pengguna.');
   } else {
     await chrome.storage.local.set({ [STATUS_KEY]: 'Ready' });
   }
@@ -75,12 +78,14 @@ async function processNextMessage() {
   if (queue.index >= queue.contacts.length) {
     queue.running = false;
     await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Completed all contacts.' });
+    await addLog('INFO', 'Semua kontak dalam antrean selesai diproses.');
     return;
   }
 
   const contact = queue.contacts[queue.index];
   const phone = String(contact.phone || '').replace(/[^0-9]/g, '');
   if (phone.length < 8) {
+    await addLog('SKIP', 'Nomor tidak valid: ' + (contact.name || 'kontak') + ' (' + phone + ').');
     await advance(queue, 'Nomor tidak valid untuk ' + (contact.name || 'kontak') + '; dilewati.');
     return;
   }
@@ -145,6 +150,7 @@ async function processNextMessage() {
 
     const result = results?.[0]?.result;
     if (result?.sent) {
+      await addLog('SENT', 'Tombol Kirim diklik untuk ' + (contact.name || phone) + ' (' + phone + ').');
       await advance(queue, 'Perintah kirim dijalankan untuk ' + (contact.name || phone) + ' (' + (queue.index + 1) + '/' + queue.contacts.length + ').');
     } else {
       await pauseOnFailure(queue, contact, result?.reason || 'WhatsApp tidak siap.');
@@ -157,10 +163,18 @@ async function processNextMessage() {
 async function pauseOnFailure(queue, contact, reason) {
   queue.running = false;
   await chrome.alarms.clear(ALARM_NAME);
+  await addLog('ERROR', 'Gagal memproses ' + (contact.name || contact.phone) + ': ' + reason);
   await chrome.storage.local.set({
     [QUEUE_KEY]: queue,
     [STATUS_KEY]: 'Antrean dijeda pada ' + (contact.name || contact.phone) + ': ' + reason + ' Perbaiki masalahnya lalu klik Lanjutkan Antrean.'
   });
+}
+
+async function addLog(type, message) {
+  const data = await chrome.storage.local.get(LOG_KEY);
+  const logs = Array.isArray(data[LOG_KEY]) ? data[LOG_KEY] : [];
+  logs.unshift({ type, message, time: new Date().toISOString() });
+  await chrome.storage.local.set({ [LOG_KEY]: logs.slice(0, 500) });
 }
 
 async function advance(queue, status) {
