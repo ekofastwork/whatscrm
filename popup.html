@@ -146,6 +146,11 @@
     }
     .import-button:hover { background: #eaf8f0; }
     .interval-row { display: flex; gap: 9px; margin-top: 8px; }
+    .template-row { display: flex; gap: 8px; margin: 8px 0 0; }
+    .template-row > * { flex: 1; min-width: 0; }
+    .secondary-button { color: #176b42; background: #eaf7ef; }
+    .file-meta { margin: 7px 0 0; color: #68796f; font-size: 10px; overflow-wrap: anywhere; }
+    .schedule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
     .interval-row > div { flex: 1; min-width: 0; }
     .interval-row label { color: #68796f; font-size: 10px; }
     .interval-row input { text-align: left; }
@@ -269,10 +274,23 @@
     <div class="section-heading"><span class="step">02</span><h2>Template pesan</h2><span class="section-note">Personalisasi</span></div>
     <p class="help">Gunakan variabel berikut untuk menyesuaikan pesan: <code>[Sapaan]</code> <code>[Nama]</code> <code>[WA]</code>.</p>
     <textarea id="message" rows="4" placeholder="Halo [Sapaan] [Nama], apa kabar? Kami ingin menghubungi Anda."></textarea>
+    <div class="template-row"><input id="templateName" type="text" placeholder="Nama template"><button id="saveTemplate" class="secondary-button" type="button">Simpan</button></div>
+    <div class="template-row"><select id="savedTemplates"><option value="">Pilih template tersimpan</option></select><button id="deleteTemplate" class="secondary-button" type="button">Hapus</button></div>
   </section>
 
   <section class="panel form-group">
-    <div class="section-heading"><span class="step">03</span><h2>Pengaturan jeda</h2><span class="section-note">Interval pesan</span></div>
+    <div class="section-heading"><span class="step">03</span><h2>Lampiran gambar</h2><span class="section-note">Opsional</span></div>
+    <label for="imageAttachment">Pilih gambar untuk dikirim</label><input id="imageAttachment" type="file" accept="image/*">
+    <p id="imageFileName" class="file-meta">Belum ada gambar dipilih.</p>
+    <p class="interval-tip">Gambar akan disertakan pada setiap pesan dalam antrean. Maksimal 5 MB.</p>
+  </section>
+  <section class="panel form-group">
+    <div class="section-heading"><span class="step">04</span><h2>Jadwal pengiriman</h2><span class="section-note">Mulai otomatis</span></div>
+    <label for="scheduleAt">Tanggal dan waktu mulai</label><div class="schedule-grid"><input id="scheduleAt" type="datetime-local"><button id="clearSchedule" class="secondary-button" type="button">Mulai sekarang</button></div>
+    <p class="interval-tip">Kosongkan jadwal untuk mulai langsung. Chrome harus tetap berjalan agar jadwal aktif.</p>
+  </section>
+  <section class="panel form-group">
+    <div class="section-heading"><span class="step">05</span><h2>Pengaturan jeda</h2><span class="section-note">Interval pesan</span></div>
     <label for="intervalMode">Mode pengiriman</label>
     <select id="intervalMode">
       <option value="fixed">Tetap — setiap X detik</option>
@@ -293,7 +311,7 @@
   </section>
 
   <section class="panel form-group">
-    <div class="section-heading"><span class="step">04</span><h2>Jika terjadi kesalahan</h2><span class="section-note">Tindakan antrean</span></div>
+    <div class="section-heading"><span class="step">06</span><h2>Jika terjadi kesalahan</h2><span class="section-note">Tindakan antrean</span></div>
     <label for="errorAction">Tindakan otomatis</label>
     <select id="errorAction">
       <option value="pause" selected>Jeda antrean — tunggu tindakan saya</option>
@@ -306,7 +324,7 @@
   <div id="status" role="status" aria-live="polite"></div>
 
   <section class="panel log-panel form-group">
-    <div class="section-heading"><span class="step">05</span><h2>Laporan aktivitas</h2><span class="section-note">Riwayat proses</span></div>
+    <div class="section-heading"><span class="step">07</span><h2>Laporan aktivitas</h2><span class="section-note">Riwayat proses</span></div>
     <div class="log-actions">
       <button id="exportLogs" type="button">Export Log CSV</button>
       <button id="clearLogs" type="button">Hapus Log</button>
