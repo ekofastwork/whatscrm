@@ -26,7 +26,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
 async function startQueue(message) {
   const contacts = Array.isArray(message.contacts) ? message.contacts : [];
   const template = String(message.template || '').trim();
-  const interval = Math.max(5, Number(message.interval) || 5);
+  const interval = Math.max(30, Number(message.interval) || 30);
   if (!contacts.length) throw new Error('No contacts loaded.');
   if (!template) throw new Error('Enter a message template first.');
 
