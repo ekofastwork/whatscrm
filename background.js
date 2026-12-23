@@ -269,21 +269,37 @@ async function processNextMessage() {
                 }
 
                 const findMediaSendButton = () => {
-                  const candidates = Array.from(previewRoot.querySelectorAll('button, [role="button"], [data-testid*="send"], [data-icon="send"]'));
+                  // WhatsApp Web changes the preview markup frequently. Search the preview
+                  // first, then the visible overlay controls (the send icon may sit outside
+                  // the image's immediate dialog subtree).
+                  const collect = root => Array.from(root.querySelectorAll(
+                    'button, [role="button"], [data-testid*="send"], [data-icon*="send"], [aria-label*="send" i], [aria-label*="kirim" i], [title*="send" i], [title*="kirim" i]'
+                  ));
+                  const candidates = [...new Set([...collect(previewRoot), ...collect(document)])];
                   const matches = candidates.map(node => {
+                    const iconNode = node.matches('[data-icon]') ? node : node.querySelector('[data-icon]');
                     const label = [
                       node.getAttribute('aria-label'), node.getAttribute('title'),
                       node.getAttribute('data-testid'), node.getAttribute('data-icon'),
                       node.innerText, node.textContent,
-                      node.querySelector('[data-icon]')?.getAttribute('data-icon'),
+                      iconNode?.getAttribute('data-icon'),
                       node.querySelector('svg[aria-label]')?.getAttribute('aria-label')
                     ].filter(Boolean).join(' ').toLowerCase();
                     const button = node.matches('button,[role="button"]') ? node : node.closest('button,[role="button"]');
-                    if (!button || button.disabled || !visible(button) || !/send|kirim|send-button/.test(label)) return null;
-                    if (button.closest('footer') && !button.closest('[role="dialog"], [data-testid*="media"], [data-testid*="preview"]')) return null;
+                    if (!button || button.disabled || !visible(button) || !/send|kirim|send-button|wds-ic-send/.test(label)) return null;
+                    // Ignore the regular chat composer control unless it belongs to the
+                    // active media preview/dialog.
+                    const inPreview = previewRoot.contains(button) ||
+                      Boolean(button.closest('[role="dialog"], [data-testid*="media"], [data-testid*="preview"]'));
+                    if (!inPreview && button.closest('footer')) return null;
                     return button;
                   }).filter(Boolean);
-                  return matches[matches.length - 1] || null;
+                  return [...new Set(matches)].sort((a, b) => {
+                    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+                    const za = Number.parseInt(getComputedStyle(a).zIndex, 10) || 0;
+                    const zb = Number.parseInt(getComputedStyle(b).zIndex, 10) || 0;
+                    return (zb - za) || (rb.bottom - ra.bottom) || (rb.right - ra.right);
+                  })[0] || null;
                 };
 
                 let mediaButton = null;
