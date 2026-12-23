@@ -178,6 +178,11 @@ async function processNextMessage() {
       args: [message, queue.image || null],
       func: async (expectedMessage, imageAttachment) => {
         const normalize = value => String(value || '').replace(/\s+/g, ' ').trim();
+        function visible(node) {
+          if (!node || !node.isConnected) return false;
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== 'hidden';
+        }
         const expected = normalize(expectedMessage);
         const deadline = Date.now() + 60000;
 
