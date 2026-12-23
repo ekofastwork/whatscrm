@@ -32,13 +32,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
   fetchContactsBtn.addEventListener('click', async function() {
     try {
-      const response = await fetch('http://localhost/3.0/api.php');
+      const response = await fetch('https://whatscrm-1ng2.ethiodeploy.app/api.php');
       const data = await response.json();
       
       if (data.status === 'success') {
         contacts = data.data;
         contactData.value = contacts.map(contact => 
-          `${contact.name},${contact.company_name},${contact.phone_number}`
+          `${contact.name},${contact.company},${contact.phone}`
         ).join('\n');
         showStatus('Contacts fetched successfully!', 'success');
       } else {
@@ -89,11 +89,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const contact = contacts[currentIndex];
     const message = messageInput.value
       .replace('[Name]', contact.name)
-      .replace('[Company]', contact.company_name);
+      .replace('[Company]', contact.company);
 
     try {
       // Validate phone number
-      if (!isValidPhoneNumber(contact.phone_number)) {
+      if (!isValidPhoneNumber(contact.phone)) {
         showStatus(`Skipping invalid number for ${contact.name}`, 'error');
         currentIndex++;
         setTimeout(sendNextMessage, 1000); // Reduced delay for skipped numbers
@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
 
       // Navigate to the specific chat
-      const whatsappUrl = `https://web.whatsapp.com/send?phone=${contact.phone_number}&text=${encodeURIComponent(message)}`;
+      const whatsappUrl = `https://web.whatsapp.com/send?phone=${contact.phone}&text=${encodeURIComponent(message)}`;
       await chrome.tabs.update(currentTab.id, { url: whatsappUrl });
 
       // Wait for the chat to load
