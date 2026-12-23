@@ -1,0 +1,149 @@
+const QUEUE_KEY = 'whatscrmQueue';
+const STATUS_KEY = 'whatscrmStatus';
+const ALARM_NAME = 'whatscrm-next-message';
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'START_QUEUE') {
+    startQueue(message).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === 'STOP_QUEUE') {
+    stopQueue().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === 'GET_STATUS') {
+    chrome.storage.local.get([QUEUE_KEY, STATUS_KEY]).then(data => {
+      sendResponse({ ok: true, queue: data[QUEUE_KEY] || null, status: data[STATUS_KEY] || 'Ready' });
+    });
+    return true;
+  }
+});
+
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === ALARM_NAME) processNextMessage();
+});
+
+async function startQueue(message) {
+  const contacts = Array.isArray(message.contacts) ? message.contacts : [];
+  const template = String(message.template || '').trim();
+  const interval = Math.max(30, Number(message.interval) || 30);
+  if (!contacts.length) throw new Error('No contacts loaded.');
+  if (!template) throw new Error('Enter a message template first.');
+
+  const queue = { contacts, template, interval, index: 0, tabId: null, running: true };
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Starting…' });
+  await chrome.alarms.clear(ALARM_NAME);
+  await processNextMessage();
+  return { ok: true };
+}
+
+async function stopQueue() {
+  await chrome.alarms.clear(ALARM_NAME);
+  const data = await chrome.storage.local.get(QUEUE_KEY);
+  const queue = data[QUEUE_KEY];
+  if (queue) {
+    queue.running = false;
+    await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Sending stopped.' });
+  } else {
+    await chrome.storage.local.set({ [STATUS_KEY]: 'Ready' });
+  }
+  return { ok: true };
+}
+
+async function processNextMessage() {
+  const data = await chrome.storage.local.get(QUEUE_KEY);
+  const queue = data[QUEUE_KEY];
+  if (!queue?.running) return;
+
+  if (queue.index >= queue.contacts.length) {
+    queue.running = false;
+    await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Completed all contacts.' });
+    return;
+  }
+
+  const contact = queue.contacts[queue.index];
+  const phone = String(contact.phone || '').replace(/[^0-9]/g, '');
+  if (phone.length < 8) {
+    await advance(queue, `Skipped invalid phone for ${contact.name || 'contact'}.`);
+    return;
+  }
+
+  const message = queue.template
+    .replaceAll('[Name]', String(contact.name || ''))
+    .replaceAll('[Company]', String(contact.company || ''));
+
+  try {
+    const url = `https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
+    let tab;
+    if (queue.tabId) {
+      try { tab = await chrome.tabs.get(queue.tabId); } catch (_) { tab = null; }
+    }
+    if (tab) {
+      await chrome.tabs.update(tab.id, { url, active: true });
+    } else {
+      tab = await chrome.tabs.create({ url, active: true });
+      queue.tabId = tab.id;
+      await chrome.storage.local.set({ [QUEUE_KEY]: queue });
+    }
+
+    await waitForTab(tab.id);
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: async () => {
+        const deadline = Date.now() + 45000;
+        while (Date.now() < deadline) {
+          const invalid = document.querySelector('[data-testid="invalid-number"], [data-testid="alert-phone-number"]');
+          if (invalid) return { sent: false, reason: 'This number is not available on WhatsApp.' };
+          const send = document.querySelector('button[aria-label="Send"], button[data-testid="compose-btn-send"]');
+          if (send && !send.disabled) {
+            send.click();
+            return { sent: true };
+          }
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        return { sent: false, reason: 'WhatsApp chat or Send button did not become ready.' };
+      }
+    });
+
+    const result = results?.[0]?.result;
+    if (result?.sent) {
+      await advance(queue, `Sent to ${contact.name || phone} (${queue.index + 1}/${queue.contacts.length}).`);
+    } else {
+      await advance(queue, `Skipped ${contact.name || phone}: ${result?.reason || 'Could not send.'}`);
+    }
+  } catch (error) {
+    await advance(queue, `Error for ${contact.name || phone}: ${error.message}`);
+  }
+}
+
+async function advance(queue, status) {
+  queue.index += 1;
+  if (queue.index >= queue.contacts.length) {
+    queue.running = false;
+    await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Queue completed.' });
+    return;
+  }
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status });
+  await chrome.alarms.create(ALARM_NAME, { delayInMinutes: queue.interval / 60 });
+}
+
+function waitForTab(tabId) {
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    const timeout = setTimeout(() => finish(new Error('Timed out waiting for WhatsApp Web.')), 60000);
+    function finish(error) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      chrome.tabs.onUpdated.removeListener(listener);
+      if (error) reject(error); else resolve();
+    }
+    function listener(updatedTabId, changeInfo) {
+      if (updatedTabId === tabId && changeInfo.status === 'complete') finish();
+    }
+    chrome.tabs.onUpdated.addListener(listener);
+    chrome.tabs.get(tabId).then(tab => {
+      if (tab.status === 'complete') finish();
+    }).catch(finish);
+  });
+}

@@ -1,106 +1,52 @@
+# WhatsCRM – Chrome Extension
 
-# WhatsBulk CRM – Chrome Extension
+WhatsCRM is a Manifest V3 Chrome extension for managing a contact list and preparing/sending personalized WhatsApp messages through WhatsApp Web.
 
-**WhatsBulk CRM** is a free, lightweight Chrome Extension that acts as a tiny CRM for sending personalized WhatsApp messages to your customers. Use it to send bulk or individual messages, birthday and anniversary wishes, and sales or discount offers — all directly from your browser!
+## Requirements
 
-This Chrome extension allows you to send WhatsApp messages to multiple phone numbers with customizable intervals through WhatsApp Web.
----
+- Google Chrome with Manifest V3 support
+- An active WhatsApp Web session
+- The PHP 8.4 + MySQL backend deployed at the API URL configured in `popup.js`
 
-<img src="Whatsapp-CRM.png">
+## Install in Chrome
 
-## ✨ Features
-
-- 📤 Send WhatsApp Messages to single or multiple contacts
-- 🎂 Auto-send Birthday & Anniversary Wishes
-- 🛍️ Send Sales & Discount Offers to customers
-- 📇 Built-in Tiny CRM for contact management
-- 🌐 Works Offline (local system) or Online (MySQL database)
-- 🆓 Completely Free – No ads, no limits!
-
----
-
-## 🔧 Installation
-
-1. Clone or download this repository:
+1. Download this repository as a ZIP and extract it, or clone it:
    ```bash
-   git clone https://github.com/your-username/whatsbulk-crm-extension.git
+   git clone https://github.com/ekofastwork/whatscrm.git
+   ```
+2. Open `chrome://extensions`.
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the repository folder containing `manifest.json`.
+5. Open WhatsApp Web and sign in.
 
-1. Download or clone this repository
-2. Open Chrome and go to `chrome://extensions/`
-3. Enable "Developer mode" in the top right corner
-4. Click "Load unpacked" and select the extension directory
+## Use
 
-## Usage
+1. Click the WhatsCRM extension icon.
+2. Click **Fetch Contacts from Database**.
+3. Enter a message template. Supported placeholders: `[Name]` and `[Company]`.
+4. Set the interval in seconds (minimum 30 seconds).
+5. Click **Start Sending**. The extension worker continues the queue even after the popup closes.
+6. Click **Stop Sending** from the popup to stop the queue.
 
-1. Click on the extension icon in your Chrome toolbar
-2. Enter phone numbers (one per line) with country code (e.g., 911234567890)
-3. Enter your message
-4. Set the interval between messages (in seconds)
-5. Click "Start Sending"
-6. Make sure you're logged into WhatsApp Web in your browser
+The extension opens WhatsApp Web and interacts with its current interface. WhatsApp can change its page structure at any time, so selectors may need maintenance. Review messages and use this tool only for contacts who have consented to receive them. Follow WhatsApp's terms and applicable messaging/privacy laws. Avoid unsolicited bulk messaging.
 
+## Backend
 
-## Important Notes
+The extension fetches contacts from:
 
-- Phone numbers must include the country code
-- You must be logged into WhatsApp Web in your browser
-- The extension will open a new tab for each message
-- You can stop the sending process at any time by clicking the "Stop Sending" button
-- Make sure to use this responsibly and in accordance with WhatsApp's terms of service
+`https://whatscrm-1ng2.ethiodeploy.app/api.php`
 
-## Features
+The API should return JSON with `status: "success"` and a `data` array. Each contact may contain `name`, `company` or `company_name`, and `phone` or `phone_number`.
 
-- Send messages to multiple phone numbers
-- Customizable interval between messages
-- Progress tracking
-- Error handling
-- Ability to stop sending at any time
+The repository also contains `auth.php`, `db.php`, `api.php`, and `whatsapp_CRM.sql` for the PHP/MySQL backend. The extension itself does not run PHP or MySQL.
 
-💻 Requirements
-Google Chrome
+## Troubleshooting
 
-WhatsApp Web
+- If contacts cannot load, verify that the backend is deployed and `api.php` returns valid JSON.
+- If WhatsApp does not open, sign in to WhatsApp Web and reload the extension from `chrome://extensions`.
+- If sending fails, reload WhatsApp Web. WhatsApp may have changed its UI selectors.
+- Keep the interval at a reasonable value and respect recipient consent.
 
-Optional: MySQL database for online contact syncing
+## License
 
-🧩 Usage
-Add contacts manually or sync with your MySQL database.
-
-Select one or multiple contacts.
-
-Choose the message type (personal, promotion, special wishes).
-
-Send directly via WhatsApp Web.
-
-📦 Folder Structure
-graphql
-Copy
-Edit
-whatsbulk-crm-extension/
-│
-├── auth.php
-├── api.php
-├── manifest.json
-├── background.js
-├── login.html
-├── login.js
-├── popup.html
-├── popup.js
-├── register.html
-├── register.js
-├── styles.css
-├── db_config.php      # Optional for MySQL integration
-├── assets/            # Icons and logos
-└── README.md
-🔐 License
-This project is licensed under the MIT License.
-
-🙌 Support
-For issues or suggestions, feel free to open an Issue or submit a PR.
-
-🚀 Stay Connected. Stay Professional.
-Reach out!📧 Email: ambristech@gmail.com.🌐 GitHub: ambristech
-
-Built with ❤️ for efficient communication!
-
-Let me know if you want help setting up the actual repo, README badges, or uploading project files.
+See the repository's license file and upstream project terms before redistributing.
