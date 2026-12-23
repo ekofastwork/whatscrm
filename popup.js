@@ -3,7 +3,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   const contactFile = document.getElementById('contactFile');
   const contactData = document.getElementById('contactData');
   const messageInput = document.getElementById('message');
-  const intervalInput = document.getElementById('interval');
+  const intervalMode = document.getElementById('intervalMode');
+  const fixedIntervalInput = document.getElementById('fixedInterval');
+  const minIntervalInput = document.getElementById('minInterval');
+  const maxIntervalInput = document.getElementById('maxInterval');
+  const fixedIntervalGroup = document.getElementById('fixedIntervalGroup');
+  const randomIntervalGroup = document.getElementById('randomIntervalGroup');
+
+  function getIntervalSettings() {
+    const mode = intervalMode.value;
+    if (mode === 'fixed') {
+      const seconds = Math.max(1, Number(fixedIntervalInput.value) || 30);
+      return { intervalMode: 'fixed', interval: seconds, minInterval: seconds, maxInterval: seconds };
+    }
+    const min = Math.max(1, Number(minIntervalInput.value) || 5);
+    const max = Math.max(1, Number(maxIntervalInput.value) || 30);
+    if (max < min) throw new Error('Batas maksimum interval harus sama atau lebih besar dari batas minimum.');
+    return { intervalMode: 'random', interval: max, minInterval: min, maxInterval: max };
+  }
+
+  intervalMode?.addEventListener('change', () => {
+    const isFixed = intervalMode.value === 'fixed';
+    fixedIntervalGroup.style.display = isFixed ? 'block' : 'none';
+    randomIntervalGroup.style.display = isFixed ? 'none' : 'block';
+  });
   const startButton = document.getElementById('startButton');
   const statusDiv = document.getElementById('status');
   const logList = document.getElementById('logList');
@@ -179,13 +202,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hasPausedQueue = current?.queue && current.queue.index < current.queue.contacts.length;
     if (hasPausedQueue) {
       startButton.disabled = true;
-      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE', interval: intervalInput.value }, response => {
+      let intervalSettings;
+      try { intervalSettings = getIntervalSettings(); } catch (error) { showStatus(error.message, 'error'); return; }
+      chrome.runtime.sendMessage({ type: 'RESUME_QUEUE', ...intervalSettings }, response => {
         startButton.disabled = false;
         if (chrome.runtime.lastError || !response?.ok) {
           showStatus(response?.error || chrome.runtime.lastError?.message || 'Tidak bisa melanjutkan antrean.', 'error');
           return;
         }
-        renderStatus('Melanjutkan antrean. Batas atas interval acak: ' + Math.max(5, Number(intervalInput.value) || 30) + ' detik (acak mulai 5 detik).');
+        renderStatus(intervalSettings.intervalMode === 'fixed' ? 'Melanjutkan antrean. Interval tetap setiap ' + intervalSettings.interval + ' detik.' : 'Melanjutkan antrean. Interval acak ' + intervalSettings.minInterval + '–' + intervalSettings.maxInterval + ' detik.');
       });
       return;
     }
@@ -202,12 +227,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    let intervalSettings;
+    try { intervalSettings = getIntervalSettings(); } catch (error) { showStatus(error.message, 'error'); return; }
+
     startButton.disabled = true;
     chrome.runtime.sendMessage({
       type: 'START_QUEUE',
       contacts,
       template: messageInput.value,
-      interval: intervalInput.value
+      ...intervalSettings
     }, response => {
       startButton.disabled = false;
       if (chrome.runtime.lastError || !response?.ok) {
