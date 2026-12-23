@@ -9,7 +9,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === 'RESUME_QUEUE') {
-    resumeQueue(message.interval).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    resumeQueue(message).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
   if (message?.type === 'PROCESS_NEXT') {
@@ -35,30 +35,44 @@ chrome.alarms.onAlarm.addListener(alarm => {
 async function startQueue(message) {
   const contacts = Array.isArray(message.contacts) ? message.contacts : [];
   const template = String(message.template || '').trim();
-  const interval = Math.max(5, Number(message.interval) || 30);
+  const intervalMode = message.intervalMode === 'fixed' ? 'fixed' : 'random';
+  const minInterval = intervalMode === 'fixed' ? Math.max(1, Number(message.interval) || 30) : Math.max(1, Number(message.minInterval) || 5);
+  const maxInterval = intervalMode === 'fixed' ? minInterval : Math.max(1, Number(message.maxInterval) || 30);
+  if (maxInterval < minInterval) throw new Error('Batas maksimum interval harus sama atau lebih besar dari batas minimum.');
+  const interval = maxInterval;
   if (!contacts.length) throw new Error('No contacts loaded.');
   if (!template) throw new Error('Enter a message template first.');
 
-  const queue = { contacts, template, interval, index: 0, tabId: null, running: true };
+  const queue = { contacts, template, interval, intervalMode, minInterval, maxInterval, index: 0, tabId: null, running: true };
   await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Starting…' });
-  await addLog('INFO', 'Antrean dimulai: ' + contacts.length + ' kontak. Interval: ' + interval + ' detik.');
+  await addLog('INFO', 'Antrean dimulai: ' + contacts.length + ' kontak. ' + intervalDescription(queue) + '.');
   await chrome.alarms.clear(ALARM_NAME);
   await processNextMessage();
   return { ok: true };
 }
 
-async function resumeQueue(newInterval) {
+async function resumeQueue(settings = {}) {
   const data = await chrome.storage.local.get(QUEUE_KEY);
   const queue = data[QUEUE_KEY];
   if (!queue || queue.index >= queue.contacts.length) {
     throw new Error('Tidak ada antrean yang bisa dilanjutkan. Masukkan kontak lalu mulai lagi.');
   }
-  if (newInterval !== undefined && newInterval !== null && newInterval !== '') {
-    queue.interval = Math.max(5, Number(newInterval) || 30);
+  if (settings.intervalMode === 'fixed') {
+    queue.intervalMode = 'fixed';
+    queue.minInterval = Math.max(1, Number(settings.interval) || 30);
+    queue.maxInterval = queue.minInterval;
+  } else if (settings.intervalMode === 'random') {
+    const min = Math.max(1, Number(settings.minInterval) || 5);
+    const max = Math.max(1, Number(settings.maxInterval) || 30);
+    if (max < min) throw new Error('Batas maksimum interval harus sama atau lebih besar dari batas minimum.');
+    queue.intervalMode = 'random';
+    queue.minInterval = min;
+    queue.maxInterval = max;
   }
+  queue.interval = queue.maxInterval || queue.interval || 30;
   queue.running = true;
-  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Melanjutkan antrean… Interval: ' + queue.interval + ' detik.' });
-  await addLog('INFO', 'Antrean dilanjutkan. Interval antar pesan: ' + queue.interval + ' detik.');
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: 'Melanjutkan antrean… ' + intervalDescription(queue) + '.' });
+  await addLog('INFO', 'Antrean dilanjutkan. ' + intervalDescription(queue) + '.');
   await chrome.alarms.clear(ALARM_NAME);
   await processNextMessage();
   return { ok: true };
@@ -189,6 +203,12 @@ async function pauseOnFailure(queue, contact, reason) {
   });
 }
 
+function intervalDescription(queue) {
+  return queue.intervalMode === 'fixed'
+    ? 'Interval tetap setiap ' + (queue.minInterval || queue.interval) + ' detik'
+    : 'Interval acak ' + (queue.minInterval || 5) + '–' + (queue.maxInterval || queue.interval || 30) + ' detik';
+}
+
 async function addLog(type, message) {
   const data = await chrome.storage.local.get(LOG_KEY);
   const logs = Array.isArray(data[LOG_KEY]) ? data[LOG_KEY] : [];
@@ -203,9 +223,14 @@ async function advance(queue, status) {
     await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Antrean selesai.' });
     return;
   }
-  const delaySeconds = Math.floor(5 + Math.random() * (Math.max(5, queue.interval) - 5 + 1));
+  const minDelay = Math.max(1, Number(queue.minInterval) || 5);
+  const maxDelay = Math.max(minDelay, Number(queue.maxInterval || queue.interval) || 30);
+  const delaySeconds = queue.intervalMode === 'fixed'
+    ? minDelay
+    : Math.floor(minDelay + Math.random() * (maxDelay - minDelay + 1));
   queue.nextDelaySeconds = delaySeconds;
-  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Kontak berikutnya dijadwalkan dalam ' + delaySeconds + ' detik (acak 5–' + queue.interval + ' detik).' });
+  const delayDescription = queue.intervalMode === 'fixed' ? 'tetap setiap ' + delaySeconds + ' detik' : 'acak ' + minDelay + '–' + maxDelay + ' detik';
+  await chrome.storage.local.set({ [QUEUE_KEY]: queue, [STATUS_KEY]: status + ' Kontak berikutnya dijadwalkan dalam ' + delaySeconds + ' detik (' + delayDescription + ').' });
 
   // Chrome alarms have a 30-second minimum on current Chrome versions.
   // Use a timer in the WhatsApp tab for short delays, with an alarm as a recovery fallback.
