@@ -236,28 +236,30 @@ async function processNextMessage() {
                     /(photos?\s*(and|&)\s*videos?|foto\s*(dan|&)\s*video)/i.test(text) &&
                     !/sticker|stiker/.test(text);
                 });
-                if (photoMenuItem) {
-                  (photoMenuItem.matches('button,[role="button"]') ? photoMenuItem : photoMenuItem.closest('button,[role="button"]') || photoMenuItem).click();
-                  await new Promise(resolve => setTimeout(resolve, 500));
+                if (!photoMenuItem) {
+                  return { sent: false, reason: 'Menu Foto & Video WhatsApp tidak ditemukan. Proses dihentikan agar gambar tidak masuk ke editor stiker.' };
                 }
+                (photoMenuItem.matches('button,[role="button"]') ? photoMenuItem : photoMenuItem.closest('button,[role="button"]') || photoMenuItem).click();
+                await new Promise(resolve => setTimeout(resolve, 700));
 
-                const imageInputs = () => Array.from(document.querySelectorAll('input[type="file"]'))
-                  .filter(input => {
-                    const accept = (input.getAttribute('accept') || '').toLowerCase();
+                // Photo/video inputs accept video as well as images. Sticker inputs are
+                // commonly image-only (often image/webp), so never use those here.
+                const imageInput = Array.from(document.querySelectorAll('input[type="file"]'))
+                  .find(input => {
+                    const accept = (input.getAttribute('accept') || '').toLowerCase().replace(/\\s/g, '');
                     const marker = [
                       input.getAttribute('data-testid'), input.getAttribute('name'),
                       input.getAttribute('aria-label'), input.getAttribute('title')
                     ].filter(Boolean).join(' ').toLowerCase();
-                    return accept.includes('image/') && !/sticker|stiker/.test(marker);
+                    return accept.includes('image/') && accept.includes('video/') &&
+                      !/sticker|stiker/.test(marker);
                   });
-                let imageInput = imageInputs()[0];
                 if (!imageInput) {
-                  // Some WhatsApp builds do not expose the menu label; only accept a
-                  // dedicated image/* input, never a generic or sticker-specific input.
-                  imageInput = Array.from(document.querySelectorAll('input[type="file"]'))
-                    .find(input => (input.getAttribute('accept') || '').toLowerCase() === 'image/*') || null;
+                  const inputs = Array.from(document.querySelectorAll('input[type="file"]')).map(input =>
+                    (input.getAttribute('accept') || '(accept kosong)').slice(0, 100)
+                  );
+                  return { sent: false, reason: 'Input Foto & Video tidak ditemukan. Input yang tersedia: ' + (inputs.join(' | ') || 'tidak ada') + '. Lampiran tidak dikirim agar tidak menjadi stiker.' };
                 }
-                if (!imageInput) return { sent: false, reason: 'Input Foto & Video WhatsApp tidak ditemukan. Lampiran tidak dipilih agar tidak masuk ke editor stiker.' };
 
                 const previousBlobImages = new Set(Array.from(document.images).map(img => img.src));
                 const blob = await (await fetch(imageAttachment.dataUrl)).blob();
