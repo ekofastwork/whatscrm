@@ -226,16 +226,16 @@ async function processNextMessage() {
                 await new Promise(resolve => setTimeout(resolve, 500));
 
                 const photoMenuItem = Array.from(document.querySelectorAll(
-                  '[role="menuitem"], [role="button"], button, [data-testid]'
-                )).find(node => {
-                  const text = normalize([
-                    node.innerText, node.textContent, node.getAttribute('aria-label'),
-                    node.getAttribute('title'), node.getAttribute('data-testid')
-                  ].filter(Boolean).join(' ')).toLowerCase();
-                  return visible(node) &&
-                    /(photos?\s*(and|&)\s*videos?|foto\s*(dan|&)\s*video)/i.test(text) &&
-                    !/sticker|stiker/.test(text);
-                });
+                  '[role="menuitem"], [role="button"], button'
+                )).filter(visible).map(node => ({
+                  node,
+                  label: normalize([
+                    node.innerText, node.getAttribute('aria-label'), node.getAttribute('title')
+                  ].filter(Boolean).join(' '))
+                })).filter(item =>
+                  /(photos?\\s*(and|&)\\s*videos?|foto\\s*(dan|&)\\s*video)/i.test(item.label) &&
+                  !/sticker|stiker/i.test(item.label)
+                ).sort((a, b) => a.label.length - b.label.length)[0]?.node;
                 if (!photoMenuItem) {
                   return { sent: false, reason: 'Menu Foto & Video WhatsApp tidak ditemukan. Proses dihentikan agar gambar tidak masuk ke editor stiker.' };
                 }
